@@ -1,4 +1,4 @@
-﻿"""Seven-factor classification fitted exclusively on reviewed training data."""
+"""Seven-factor classification fitted exclusively on IQR-controlled training data."""
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -252,7 +252,7 @@ class StationClassifier:
                                 "Explicit documented mappings only; no calendar or station severity is inferred."),
             "approval_rationale": self.config.research_notes.get("classification_rationale", ""),
             "classification_version": self.method_version, "training_rows": len(training),
-            "quartile_source": "reviewed training data only", "quantile_interpolation": "linear",
+            "quartile_source": "IQR-controlled training data only", "quantile_interpolation": "linear",
             "actual_wait_quartiles": dict(zip(("Q1", "Q2", "Q3"), self.target_quartiles.tolist())),
             "actual_wait_variation_status": self.target_status,
             "category_mappings": self.category_mappings, "numerical_directions": self.directions,

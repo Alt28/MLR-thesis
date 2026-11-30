@@ -51,22 +51,40 @@ class FeatureBuilder:
         return self
 
     def transform(self, data, enhanced=False):
-        columns = {}
+        # Vectorized: one-hot blocks via category codes, products via numpy (same columns and values as before).
+        n = len(data)
+        arrays, names = [], []
         for col in PREDICTORS:
             if col in NUMERICAL:
-                columns[col] = data[col].astype(float)
+                arrays.append(data[col].to_numpy(dtype=float).reshape(-1, 1)); names.append(col)
             else:
-                for value, name in zip(self.categories[col][1:], self.blocks[col]):
-                    columns[name] = data[col].eq(value).astype(float)
-        frame = pd.DataFrame(columns, index=data.index)
-        if enhanced:
+                categories = self.categories[col]
+                codes = pd.Categorical(data[col], categories=categories).codes
+                block = np.zeros((n, max(len(categories) - 1, 0)))
+                rows = np.nonzero(codes > 0)[0]
+                block[rows, codes[rows] - 1] = 1.0
+                arrays.append(block); names.extend(self.blocks[col])
+        matrix = np.hstack(arrays) if arrays else np.zeros((n, 0))
+        if enhanced and self.interaction_columns:
             centers = getattr(self, "centers", {})
-            factors_frame = frame.assign(**{col: frame[col] - center for col, center in centers.items()})
-            for name, factors in self.interaction_columns.items():
-                frame[name] = factors_frame[list(factors)].prod(axis=1)
-        if not np.isfinite(frame.to_numpy()).all():
+            position = {name: i for i, name in enumerate(names)}
+            factor_values = {}
+            def values(name):
+                if name not in factor_values:
+                    v = matrix[:, position[name]]
+                    factor_values[name] = v - centers[name] if name in centers else v
+                return factor_values[name]
+            products = np.empty((n, len(self.interaction_columns)))
+            for j, factors in enumerate(self.interaction_columns.values()):
+                v = values(factors[0]).copy()
+                for f in factors[1:]:
+                    v *= values(f)
+                products[:, j] = v
+            matrix = np.hstack([matrix, products])
+            names = names + list(self.interaction_columns)
+        if not np.isfinite(matrix).all():
             raise ValueError("Non-finite model features. Check numerical magnitudes and interaction definitions.")
-        return frame
+        return pd.DataFrame(matrix, index=data.index, columns=names)
 
     def unknown_categories(self, data):
         output = pd.Series("", index=data.index, name="Unseen Categories")

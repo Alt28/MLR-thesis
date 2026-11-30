@@ -25,10 +25,17 @@ SPLIT_METHOD = "random"  # "grouped" keeps all observations of one station in a 
 SPLIT_GROUP_COLUMN = ""  # Empty resolves Station / Stop; another group key can be explicitly configured.
 IQR_MULTIPLIER = 1.5
 IQR_COLUMNS = (*NUMERICAL, TARGET)
-# Default from the NYC train study: the wait-frequency relation differs by time band (sparser night service).
-PAIRWISE_INTERACTIONS = [("Vehicle Frequency", "Time of Day")]
-# Default study specification: the frequency effect differs by time band and by weekday/weekend timetables.
-HIGHER_ORDER_INTERACTIONS = [("Vehicle Frequency", "Time of Day", "Day of Week")]
+# "cap": flagged training values are capped (winsorized) at the training IQR fences, and the same fences are applied
+# to the numeric predictors at prediction time; actual waits in the test set are never changed.
+# "review": values are kept unless a researcher records a correction or exclusion.
+IQR_TREATMENT = "cap"
+# Used when interaction_selection is "manual". Automatic screening of the NYC train and bus data selected
+# these same terms: the volume effect depends on service frequency, and that relation differs by time band.
+PAIRWISE_INTERACTIONS = [("Passenger Volume", "Vehicle Frequency")]
+HIGHER_ORDER_INTERACTIONS = [("Passenger Volume", "Vehicle Frequency", "Time of Day")]
+# "automatic": every pairwise and three-way term is screened by cross-validation on the IQR-controlled training rows
+# and the best pairwise and best three-way terms are used. "manual": use the terms listed above.
+INTERACTION_SELECTION = "automatic"
 CENTER_INTERACTIONS = True  # Numerical factors are centered at training means before forming interaction products.
 # Hierarchy principle: a selected higher-order term also brings in its missing lower-order interaction components,
 # so centering only reparametrizes the model and results do not depend on where each variable's zero lies.
@@ -64,8 +71,10 @@ class ResearchConfig:
     split_group_column: str = SPLIT_GROUP_COLUMN
     iqr_multiplier: float = IQR_MULTIPLIER
     iqr_columns: tuple = IQR_COLUMNS
+    iqr_treatment: str = IQR_TREATMENT
     pairwise_interactions: list = field(default_factory=lambda: list(PAIRWISE_INTERACTIONS))
     higher_order_interactions: list = field(default_factory=lambda: list(HIGHER_ORDER_INTERACTIONS))
+    interaction_selection: str = INTERACTION_SELECTION
     center_interactions: bool = CENTER_INTERACTIONS
     hierarchical_interactions: bool = HIERARCHICAL_INTERACTIONS
     cv_folds: int = CV_FOLDS
@@ -123,6 +132,10 @@ class ResearchConfig:
             raise ValueError("Cross-validation repeats must be an integer from 1 to 100.")
         if not math.isfinite(self.iqr_multiplier) or self.iqr_multiplier <= 0:
             raise ValueError("IQR multiplier must be positive and finite.")
+        if self.interaction_selection not in ("automatic", "manual"):
+            raise ValueError("Interaction selection must be automatic or manual.")
+        if self.iqr_treatment not in ("cap", "review"):
+            raise ValueError("IQR treatment must be cap or review.")
         if not self.iqr_columns or not set(self.iqr_columns) <= set((*NUMERICAL, TARGET)):
             raise ValueError("IQR columns must be selected numerical variables or actual waiting time.")
         seen = set()

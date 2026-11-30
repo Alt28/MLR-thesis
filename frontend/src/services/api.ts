@@ -51,7 +51,7 @@ export const api = {
   configure: (s: Experiment, config: ResearchConfig, approve = false) => request<Experiment>(`/experiments/${s.id}/config`, json('PUT', { revision: s.revision, config, approve_interactions: approve })),
   review: (s: Experiment, record_id: string, action: string, reason: string, corrections: Record<string, string | number>) => request<Experiment>(`/experiments/${s.id}/reviews`, json('PUT', { revision: s.revision, record_id, action, reason, corrections })),
   train: (s: Experiment, selection: string) => request(`/experiments/${s.id}/train`, json('POST', { revision: s.revision, selection })),
-  analyze: (s: Experiment, approve: boolean, retain: boolean, reason: string) => request(`/experiments/${s.id}/analyze`, json('POST', {revision: s.revision, approve_interactions: approve, retain_remaining: retain, retain_reason: reason})),
+  analyze: (s: Experiment, approve: boolean, retain: boolean, reason: string, declare = false) => request(`/experiments/${s.id}/analyze`, json('POST', {revision: s.revision, approve_interactions: approve, retain_remaining: retain, retain_reason: reason, declare_inputs: declare})),
   predict: (s: Experiment, file: File, mode: string, inputsAvailable: boolean) => {
     const data = new FormData()
     data.append('file', file)

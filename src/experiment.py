@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 from .config import TARGET, ROW_ID
 from .data_loader import load_dataset, validate_data, split_dataset, resolve_group_column, dataset_mode, SOURCE_WARNINGS
-from .irregularity_detection import fit_iqr, flag_irregularities, apply_reviews
+from .irregularity_detection import fit_iqr, flag_irregularities, apply_reviews, control_training, predictor_bounds
 from .mlr_model import MLRModels
 from .evaluation import compare_models, metrics
 from .station_classification import StationClassifier, aggregate_station_scores
@@ -81,8 +81,13 @@ def require_training_declarations(prepared):
 def run_experiment(prepared, decisions=None, fitted_models=None):
     require_training_declarations(prepared)
     config = prepared.config
-    train, audit = apply_reviews(prepared.training, prepared.flags, decisions)
+    train, audit = control_training(prepared, decisions)
+    if fitted_models is None and config.interaction_selection == "automatic" and getattr(prepared, "interaction_screening", None) is None:
+        from .interaction_screening import apply_screening
+        apply_screening(prepared, train)
     models = fitted_models if fitted_models is not None else MLRModels(config).fit(train)
+    if config.iqr_treatment == "cap":
+        models.clip_bounds = predictor_bounds(prepared.iqr_bounds)
     predictions = models.predict(prepared.test)
     classifier = StationClassifier(config).fit(train)
     classified = classifier.classify(prepared.test, predictions["Enhanced Predicted Waiting Time"])

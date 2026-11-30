@@ -27,6 +27,7 @@ def declared_config(**kwargs):
     from src.config import ResearchConfig
     notes = {"transport_mode": "bus", "source_type": "simulated", **kwargs.pop("research_notes", {})}
     kwargs.setdefault("category_scoring", "manual")  # Automatic scoring has its own explicit tests.
+    kwargs.setdefault("interaction_selection", "manual")  # Fixtures use the listed terms; screening has its own test.
     return ResearchConfig(observed_targets_confirmed=True, prediction_inputs_available=True,
                           research_notes=notes, **kwargs)
 

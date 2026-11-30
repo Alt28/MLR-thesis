@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from src.config import ResearchConfig, SCHEMA_VERSION, ROW_ID, PREDICTORS, TARGET
 from src.data_loader import load_prediction_dataset_bytes, dataset_mode, SOURCE_WARNINGS
 from src.experiment import prepare_experiment, run_experiment, require_training_declarations
-from src.irregularity_detection import apply_reviews, review_fingerprint
+from src.irregularity_detection import apply_reviews, control_training, predictor_bounds, review_fingerprint
 from src.station_classification import StationClassifier, CLASSIFICATION_VERSION, aggregate_station_scores
 from src.mlr_model import MLRModels
 from src.evaluation import metrics
@@ -167,7 +167,7 @@ class ExperimentStore:
         cache = s.get("_cache")
         if cache is None or cache["key"] != key:
             p = s["prepared"]
-            train, audit = apply_reviews(p.training, p.flags, s["decisions"])
+            train, audit = control_training(p, s["decisions"])
             cache = {"key": key, "train": train, "audit": audit,
                      "classifier": StationClassifier(p.config).fit(train), "tables": None, "metrics": None}
             s["_cache"] = cache
@@ -237,6 +237,9 @@ class ExperimentStore:
                       "flags": p.flags.merge(audit, on=ROW_ID, how="left"), "audit": audit,
                       "history": pd.DataFrame([{**e, "Details": json.dumps({k: v for k, v in e.items() if k not in ("at", "revision", "event")})} for e in s["history"]]).reindex(columns=["at", "revision", "event", "Details"]),
                       "thresholds": classifier.thresholds.reset_index(), "evidence": classifier.evidence}
+            from src.irregularity_detection import cap_to_bounds
+            reviewed, _ = apply_reviews(p.training, p.flags, s["decisions"])
+            tables["capped"] = cap_to_bounds(reviewed, p.iqr_bounds)[1] if p.config.iqr_treatment == "cap" else cap_to_bounds(reviewed.iloc[:0], p.iqr_bounds)[1]
             if s["partials"]:
                 tables["coefficients"] = pd.concat([m.coefficients() for m in s["partials"].values()], ignore_index=True)
                 tables["diagnostics"] = pd.DataFrame([d for m in s["partials"].values() for d in m.diagnostics])
@@ -315,6 +318,8 @@ class ExperimentStore:
         with self.lock:
             s = self.get(sid)
             self.check(s, request.revision)
+            if getattr(request, "declare_inputs", False):
+                self._declare_inputs(s)
             require_training_declarations(s["prepared"])
             if not s["approved"] and not request.approve_interactions:
                 raise HTTPException(409, "Approve the selected interaction terms before analysis.")
@@ -334,6 +339,24 @@ class ExperimentStore:
                 self.save(s)
             return self.train(sid, TrainingRequest(revision=s["revision"], selection="both"))
 
+    def _declare_inputs(self, s):
+        p = s["prepared"]
+        c = p.config
+        if c.observed_targets_confirmed and c.prediction_inputs_available:
+            return
+        notes = dict(c.research_notes)
+        if notes.get("source_type", "unknown") == "unknown":
+            notes["source_type"] = "recorded"
+        c.observed_targets_confirmed = c.prediction_inputs_available = True
+        c.research_notes = notes
+        c.validate()
+        from src.research_protocol import source_declarations
+        p.provenance = source_declarations(s["folder"] / s["source_file"], notes)
+        self.invalidate(s, {"event": "declarations", "observed_targets_confirmed": True, "prediction_inputs_available": True,
+                            "source_type": notes["source_type"]})
+        s["config"] = c.to_dict()
+        self.save(s)
+
     def train(self, sid, request):
         with self.lock:
             s = self.get(sid)
@@ -349,10 +372,19 @@ class ExperimentStore:
     def _train_job(self, sid, selection):
         s = self.get(sid)
         try:
-            train, _ = apply_reviews(s["prepared"].training, s["prepared"].flags, s["decisions"])
+            train, _ = control_training(s["prepared"], s["decisions"])
+            if s["prepared"].config.interaction_selection == "automatic":
+                from src.interaction_screening import apply_screening
+                apply_screening(s["prepared"], train)
+                with self.lock:
+                    s["config"] = s["prepared"].config.to_dict()
+                    s["approved"] = True
             new_partials = dict(s["partials"])
             for name, value in [("Baseline MLR", "baseline"), ("Enhanced MLR", "enhanced")]:
-                if selection in ("both", value): new_partials[name] = MLRModels(s["prepared"].config).fit(train, value)
+                if selection in ("both", value):
+                    new_partials[name] = MLRModels(s["prepared"].config).fit(train, value)
+                    if s["prepared"].config.iqr_treatment == "cap":
+                        new_partials[name].clip_bounds = predictor_bounds(s["prepared"].iqr_bounds)
             result, export_dir = None, None
             if len(new_partials) == 2:
                 combined = deepcopy(new_partials["Baseline MLR"])

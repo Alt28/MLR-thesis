@@ -177,7 +177,7 @@ def validation_report(prepared, training, models, classifier, predictions, study
     """Every statistical check of one run; failures are recorded instead of stopping the experiment."""
     report, notes = {}, []
     pairs = [("B", "C", "Effect of selected interaction terms", "B Predicted Wait", "C Predicted Wait"),
-             ("A", "B", "Effect of recorded data-review decisions", "A Predicted Wait", "B Predicted Wait"),
+             ("A", "B", "Effect of IQR control of unusual values", "A Predicted Wait", "B Predicted Wait"),
              ("A", "C", "Combined workflow comparison", "A Predicted Wait", "C Predicted Wait")]
     report["heldout_significance"] = paired_error_tests(study["predictions"][TARGET], study["predictions"], pairs)
     try:

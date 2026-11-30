@@ -11,8 +11,8 @@ from .mlr_model import MLRModels
 PROTOCOL_VERSION = 1
 STUDY_ARMS = {
     "A": "Traditional MLR - original training data",
-    "B": "Traditional MLR - reviewed training data",
-    "C": "Enhanced MLR - reviewed training data",
+    "B": "Traditional MLR - IQR-controlled training data",
+    "C": "Enhanced MLR - IQR-controlled training data",
 }
 
 
@@ -61,14 +61,14 @@ def controlled_comparison(prepared, reviewed, models):
     scores = pd.DataFrame(rows)
     identical_data = prepared.training.equals(reviewed)
     differences = []
-    for before, after, question in [("A", "B", "Effect of recorded data-review decisions"),
+    for before, after, question in [("A", "B", "Effect of IQR control of unusual values"),
                                     ("B", "C", "Effect of selected interaction terms"),
                                     ("A", "C", "Combined workflow comparison")]:
         first, second = scores.set_index("Arm").loc[[before, after]].to_dict("records")
         equal = np.isclose(first["MSE"], second["MSE"], rtol=1e-9, atol=1e-12)
         outcome = "Effectively equal error" if equal else "Lower error" if second["MSE"] < first["MSE"] else "Higher error"
         if before == "A" and after == "B" and identical_data:
-            outcome = "No training data changed; review benefit was not demonstrated"
+            outcome = "No training data changed; IQR benefit was not demonstrated"
         differences.append({"Comparison": f"{before} vs {after}", "Question": question,
                             "MSE reduction": first["MSE"] - second["MSE"],
                             "RMSE reduction (min)": first["RMSE"] - second["RMSE"],

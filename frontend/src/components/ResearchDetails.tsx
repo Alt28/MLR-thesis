@@ -20,14 +20,16 @@ const tables = [
   ['station_summary','Station-level summaries','Mean score across classifiable held-out observations per Station ID; unresolved observations are counted separately.'],
   ['coefficients','Model coefficients','Technical values showing how each variable contributes to the prediction, including the starting value (intercept).'],
   ['interaction_coefficients','Combined-factor coefficients','How combinations of variables contribute to the prediction.'],
-  ['selected_interactions','Combined factors (interaction terms)','The researcher-approved combinations used by the enhanced model.'],
+  ['interaction_screening','All interaction combinations tested','Every pairwise and three-way combination scored by cross-validation on the training data; the best of each order is selected.'],
+  ['selected_interactions','Combined factors (interaction terms)','The combinations used by the enhanced model, including those added for hierarchy.'],
+  ['capped','IQR-capped values','Training values outside the IQR fences and the fence value they were capped to.'],
   ['iqr_bounds','Unusual-value limits (IQR)','IQR describes the spread of the middle half of the training data. These limits flag unusual values for review.'],
-  ['iqr_flags','Unusual observations','Flagged observations are reviewed, not automatically removed.'],
+  ['iqr_flags','Unusual observations','Training observations outside the IQR fences; their values are capped at the fence.'],
   ['review_audit','Review decisions','The recorded reasons for keeping, correcting, or excluding observations.'],
   ['reviewed_training','Data used for training','Training observations after recorded review decisions.'],
   ['split_membership','Training and evaluation groups','Which observations were used to learn and which were kept aside to evaluate predictions.'],
   ['category_encoding','Encoded variables','How text categories were represented numerically for the models.'],
-  ['severity_thresholds','Station condition thresholds','Quartiles and directions learned only from reviewed training data.'],
+  ['severity_thresholds','Station condition thresholds','Quartiles and directions learned only from IQR-controlled training data.'],
   ['category_evidence','Category scoring evidence','Descriptive training means and explicitly approved mappings; no automatic category scores.'],
   ['predictions','All prediction results','Actual waits, predictions, errors, and the seven-factor station scores.'],
   ['comparison','Model comparison differences','The differences between the models on the same evaluation observations.'],
@@ -35,7 +37,7 @@ const tables = [
   ['vif','Multicollinearity (VIF)','Variance inflation factor of every model term. Above 10 means the term is strongly explained by other terms.'],
   ['interaction_centering','Interaction centering','Training means subtracted from numerical factors before forming interaction products.'],
   ['heldout_significance','Paired significance tests','Wilcoxon signed-rank and paired t-tests on per-observation squared errors for A vs B, B vs C, and A vs C.'],
-  ['cv_summary','Cross-validation summary','Mean and standard deviation of MSE, RMSE, MAE, and R² across repeated folds of the reviewed training data.'],
+  ['cv_summary','Cross-validation summary','Mean and standard deviation of MSE, RMSE, MAE, and R² across repeated folds of the IQR-controlled training data.'],
   ['cv_significance','Cross-validation significance','Corrected resampled t-test (Nadeau & Bengio) of the Traditional vs Enhanced MSE difference across folds.'],
   ['cv_folds','Cross-validation folds','Metrics of both models for every repeat and fold.'],
   ['classification_agreement','Classification agreement','Agreement between station conditions computed from the actual wait and from the predicted wait.'],
@@ -64,7 +66,7 @@ export function ResearchDetails({s, children, advanced}: {s:Experiment; children
             <p className="section-caption"><strong>IQR (interquartile range)</strong> describes the spread of the middle half of the training data. It helps identify unusual observations for review; a flag does not automatically remove a row.</p>
             <p className="section-caption"><strong>Interaction terms</strong> let the enhanced model consider selected factors together. Only researcher-approved combinations are used.</p>
             <p className="section-caption">MSE = sum of squared errors / number of observations. RMSE = square root of MSE. Both use raw predictions on the same {s.test} evaluation observations. Evaluation data does not determine training thresholds.</p>
-            <p className="section-caption">The main B vs C comparison uses the same reviewed training rows and isolates interaction effects. The additional A vs B comparison examines recorded review decisions using an original-data baseline.</p>
+            <p className="section-caption">The main B vs C comparison uses the same reviewed training rows and isolates interaction effects. The additional A vs B comparison examines the IQR control of unusual values using an original-data baseline.</p>
             <label className="research-table-select">Explore research data<select aria-label="Research table" aria-describedby="research-table-help" value={table} onChange={e=>setTable(e.target.value)}>{availableTables.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
             <p id="research-table-help" className="section-caption">{availableTables.find(([id])=>id===table)?.[2]}</p>
             <DataTable s={s} name={table}/>

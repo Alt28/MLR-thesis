@@ -34,9 +34,9 @@ export function ResearchDocumentation({s, w, close}: {s: Experiment; w: Workspac
 }
 
 export function ControlledComparisons({s}: {s: Experiment}) {
-  return <details className="disclosure controlled-comparisons"><summary>Separate data review and interaction effects</summary><div className="disclosure-body">
+  return <details className="disclosure controlled-comparisons"><summary>Comparison arms A, B, C (IQR effect and interaction effect)</summary><div className="disclosure-body">
     {!s.study_available ? <p className="decision-note">This saved run predates the three-arm protocol. Select Train & evaluate again to generate the additional comparison.</p> : <>
-      <p className="section-caption">All three experiments use the same {s.test} test observations. A uses the original training records. B uses reviewed records. C adds selected interactions to the same reviewed records as B.</p>
+      <p className="section-caption">All three experiments use the same {s.test} test observations. A uses the original training records. B uses the IQR-controlled records (unusual values capped at the IQR fences). C adds the selected interactions to the same IQR-controlled records as B.</p>
       <div className="table-scroll"><table aria-label="Controlled experiment metrics"><thead><tr><th>Experiment</th><th>Training rows</th><th>MSE</th><th>RMSE (min)</th></tr></thead><tbody>{s.study_metrics?.map(row => <tr key={String(row.Arm)}><th scope="row">{String(row.Arm)}: {String(row.Model)}</th><td>{format(row['Training Rows'], 0)}</td><td>{format(row.MSE, 4)}</td><td>{format(row.RMSE, 4)}</td></tr>)}</tbody></table></div>
       <ul className="protocol-comparisons">{s.study_comparisons?.map(row => <li key={String(row.Comparison)}><strong>{String(row.Comparison)}: {String(row.Question)}</strong><span>{String(row['Outcome for second arm'])}. RMSE reduction: {format(row['RMSE reduction (min)'], 4)} min.</span></li>)}</ul>
       <p className="section-caption">Positive reductions mean lower error for the second experiment; negative values mean higher error. Flagging records alone does not demonstrate an IQR benefit. See Statistical checks for paired tests and cross-validation.</p>
@@ -57,7 +57,7 @@ export function StatisticalChecks({s}: {s: Experiment}) {
       <p className="section-caption">Each observation's squared error under the first experiment minus the second. p-values below 0.05 indicate a difference unlikely under no true difference, for this dataset only.</p>
       <div className="table-scroll"><table aria-label="Paired significance tests"><thead><tr><th>Comparison</th><th>Test</th><th>p-value</th><th>Result</th></tr></thead><tbody>{v.heldout.map((row, index) => <tr key={index}><td>{String(row.Comparison)}</td><td>{String(row.Test)}</td><td>{pValue(row['p-value'])}</td><td>{String(row.Result)}</td></tr>)}</tbody></table></div>
       {mseRow ? <>
-        <h4>Cross-validation within the reviewed training data</h4>
+        <h4>Cross-validation within the IQR-controlled training data</h4>
         <p className="section-caption">{v.cv_design.folds} folds × {v.cv_design.repeats} repeats ({v.cv_design.fitted_folds} fits, {v.cv_design.design}). The evaluation observations are never used.</p>
         <dl className="research-facts">
           <div><dt>Traditional MLR MSE</dt><dd>{format(mseRow['Baseline Mean'], 4)} ± {format(mseRow['Baseline SD'], 4)}</dd></div>

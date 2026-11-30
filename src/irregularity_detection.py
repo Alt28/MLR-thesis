@@ -63,6 +63,53 @@ def apply_reviews(training, flags, decisions=None):
     return validate_data(reviewed), pd.DataFrame(audit, columns=[ROW_ID, "Action", "Reason", "Original Values", "Corrections"])
 
 
+CAP_REASON = "Capped at the IQR fence learned from the training data (Q1 - k x IQR, Q3 + k x IQR)."
+
+
+def cap_to_bounds(data, bounds, columns=None):
+    """Winsorize: values outside the training fences are set to the nearest fence. Returns (capped copy, changes)."""
+    capped = data.copy()
+    changes = []
+    for col, b in bounds.iterrows():
+        if col not in capped or (columns is not None and col not in columns):
+            continue
+        low, high = b["Lower Bound"], b["Upper Bound"]
+        before = capped[col]
+        after = before.clip(low, high)
+        moved = before.ne(after)
+        for rid in before.index[moved]:
+            changes.append({ROW_ID: rid, "Factor": col, "Original Value": before.at[rid], "Capped Value": after.at[rid],
+                            "Lower Bound": low, "Upper Bound": high})
+        capped[col] = after
+    return capped, pd.DataFrame(changes, columns=[ROW_ID, "Factor", "Original Value", "Capped Value", "Lower Bound", "Upper Bound"])
+
+
+def predictor_bounds(bounds):
+    """Fences of the numeric predictors only; these are re-applied to new observations before prediction."""
+    return {col: (float(b["Lower Bound"]), float(b["Upper Bound"])) for col, b in bounds.iterrows() if col in NUMERICAL}
+
+
+def control_training(prepared, decisions=None):
+    """Training rows used by the IQR-controlled arms (B and C) plus an audit of what changed."""
+    reviewed, audit = apply_reviews(prepared.training, prepared.flags, decisions)
+    if getattr(prepared.config, "iqr_treatment", "cap") != "cap":
+        return reviewed, audit
+    # Researcher corrections/exclusions still apply first; remaining flagged values are capped.
+    capped, changes = cap_to_bounds(reviewed, prepared.iqr_bounds)
+    if len(changes):
+        per_row = changes.groupby(ROW_ID)
+        capped_ids = set(per_row.groups)
+        audit = audit.copy()
+        keep = ~audit[ROW_ID].isin(capped_ids) | audit.Action.isin(["exclude", "correct"])
+        rows = []
+        for rid, group in per_row:
+            rows.append({ROW_ID: rid, "Action": "cap", "Reason": CAP_REASON,
+                         "Original Values": json.dumps(dict(zip(group.Factor, group["Original Value"])), default=str),
+                         "Corrections": json.dumps(dict(zip(group.Factor, group["Capped Value"])), default=str)})
+        audit = pd.concat([audit[keep], pd.DataFrame(rows)], ignore_index=True)
+    return validate_data(capped), audit
+
+
 def review_fingerprint(prepared):
     content = prepared.training.to_csv(index=False) + prepared.flags.to_csv(index=False)
     return sha256(content.encode("utf-8")).hexdigest()

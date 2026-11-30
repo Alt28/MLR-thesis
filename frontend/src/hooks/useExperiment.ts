@@ -60,9 +60,9 @@ export function useExperiment() {
     if (!experiment) return
     await api.train(experiment, selection); accept(await api.get(experiment.id))
   })
-  const analyze = (approve = false, retain = false, reason = '') => perform(async () => {
+  const analyze = (approve = false, retain = false, reason = '', declare = false) => perform(async () => {
     if (!experiment) return
-    await api.analyze(experiment, approve, retain, reason)
+    await api.analyze(experiment, approve, retain, reason, declare)
     accept(await api.get(experiment.id))
   }, 'analyze')
   const review = (id: string, action: string, reason: string, corrections: Record<string, string | number>) => perform(async () => {

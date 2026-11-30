@@ -40,7 +40,7 @@ def result_tables(result):
                           "Partition": ["training"] * len(prepared.training) + ["test"] * len(prepared.test)})
     split["Used for Training"] = split[ROW_ID].isin(result.training.index)
     split["Used for Original Training (A)"] = split.Partition.eq("training")
-    split["Used for Reviewed Training (B/C)"] = split["Used for Training"]
+    split["Used for IQR-controlled Training (B/C)"] = split["Used for Training"]
     flags = prepared.flags.merge(result.audit, on=ROW_ID, how="left")
     coefficients = result.models.coefficients()
     tables = {
@@ -70,6 +70,9 @@ def result_tables(result):
         "original_test": prepared.test,
         "warnings": pd.DataFrame({"Warning": result.warnings}),
     }
+    screening = getattr(prepared, "interaction_screening", None)
+    if isinstance(screening, pd.DataFrame):
+        tables["interaction_screening"] = screening
     study = getattr(result, "study", {})
     if study:
         original_coefficients = study["original_model"].coefficients().copy()
@@ -149,6 +152,7 @@ def methodology_report(result, manifest):
         f"- Flagged training observations: {prepared.flags[ROW_ID].nunique()}.",
         f"- Recorded decisions: {', '.join(f'{k} = {v}' for k, v in actions.items()) or 'none'}. "
         "`retain_unreviewed` means the observation was kept without an individual decision.",
+        "`cap` means the value was automatically capped at the training IQR fence (not a researcher decision).",
         "- Flagged rows are never deleted automatically, and the held-out partition is never reviewed.",
         block(prepared.iqr_bounds.reset_index()),
         "## 4. Model specification and estimation",
@@ -318,7 +322,7 @@ def export_experiment(result, output_root="outputs"):
     config = result.prepared.config.to_dict()
     decisions = {row[ROW_ID]: {"action": row["Action"], "reason": row["Reason"],
                               "corrections": json.loads(row["Corrections"])}
-                 for _, row in result.audit.iterrows() if row["Action"] != "retain_unreviewed"}
+                 for _, row in result.audit.iterrows() if row["Action"] not in ("retain_unreviewed", "cap")}
     (directory / "review_decisions.json").write_text(json.dumps(review_bundle(result.prepared, decisions), indent=2), encoding="utf-8")
     config_text = json.dumps(config, indent=2, ensure_ascii=False)
     (directory / "config.json").write_text(config_text, encoding="utf-8")
@@ -356,7 +360,7 @@ def export_experiment(result, output_root="outputs"):
     if study:
         summary += "\n\n## Controlled comparisons\n\n" + study["metrics"].to_string(index=False)
         summary += "\n\n" + study["comparisons"].to_string(index=False)
-        summary += "\n\nA vs B examines recorded review decisions; B vs C examines interactions; A vs C examines the combined workflow. Positive reductions mean lower error for the second arm. If training records are unchanged, no review benefit is demonstrated.\n"
+        summary += "\n\nA vs B examines the IQR control of unusual values; B vs C examines interactions; A vs C examines the combined workflow. Positive reductions mean lower error for the second arm. If training records are unchanged, no review benefit is demonstrated.\n"
     if "heldout_significance" in validation:
         columns = ["Comparison", "Test", "p-value", "Result"]
         summary += "\n\n## Statistical checks\n\n" + validation["heldout_significance"][columns].to_string(index=False)

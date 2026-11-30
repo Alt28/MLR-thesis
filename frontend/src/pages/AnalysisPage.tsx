@@ -24,7 +24,6 @@ export function AnalysisPage({w, onPredictionDataset}: {w: Workspace; onPredicti
   const busy = w.busy || checking
   const analyzing = w.operation === 'analyze' || s?.status === 'running'
   const inputWorkspace = {...w, busy, operation: checking ? 'upload' as const : w.operation}
-  const declarationsReady = !!s?.config.observed_targets_confirmed && !!s?.config.prediction_inputs_available
   useEffect(() => {setApproved(false); setStep(''); setRejected('')}, [s?.id])
   useEffect(() => {
     if (wasAnalyzing.current && !analyzing && s?.export_ready && s.status === 'complete') {
@@ -49,7 +48,8 @@ export function AnalysisPage({w, onPredictionDataset}: {w: Workspace; onPredicti
   // Flagged observations without a recorded decision are retained with the system's default reason; Review flagged observations stays available.
   const reviewOrRun = (approve: boolean) => {setApproved(approve); void execute(approve, true).catch(() => {})}
   const review = () => {setApproved(false); if (!s?.approved) setStep('confirm'); else setStep('iqr')}
-  const run = () => {w.setError(''); if (!s?.approved) setStep('confirm'); else reviewOrRun(false)}
+  // One click: records the standard declarations, applies the selected interactions and the automatic IQR capping, then trains.
+  const run = () => {w.setError(''); setApproved(true); void w.analyze(true, true, '', true).then(() => setStep('')).catch(() => {})}
   return <>
     <WorkflowHeading stage="training" current={s?.status === 'complete' ? 3 : s ? 2 : 1}/>
     <div className="workflow-grid">
@@ -63,13 +63,18 @@ export function AnalysisPage({w, onPredictionDataset}: {w: Workspace; onPredicti
         <label>Saved training dataset<select aria-label="Saved training dataset" value={s?.id || ''} disabled={busy || !w.experiments.some(item => item.compatible)} onChange={e => void w.select(e.target.value).catch(() => {})}><option value="" disabled>Select a dataset</option>{w.experiments.filter(item => item.compatible).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         {s ? <>
           <div className="split-summary"><div><strong>{s.training.toLocaleString()}</strong><span>Training rows</span></div><div><strong>{s.test.toLocaleString()}</strong><span>Held-out test rows</span></div></div>
-          <AnalysisSettings key={s.id} w={inputWorkspace} onReview={review} expanded/>
+          <ul className="setup-steps">
+            <li><Check size={15}/>Unusual values ({s.flagged.toLocaleString()} flagged by IQR) are capped at the training fences.</li>
+            <li><Check size={15}/>Traditional MLR: six predictors. Enhanced MLR: {s.config.interaction_selection !== 'manual' && s.status !== 'complete'
+              ? 'all pairwise and three-way combinations are tested on the training data, and the best of each is added.'
+              : `+ ${[...s.config.pairwise_interactions, ...s.config.higher_order_interactions].map(t => t.join(' × ')).join(', ') || 'no interactions'}${s.config.interaction_selection !== 'manual' ? ' (chosen automatically)' : ''}.`}</li>
+            <li><Check size={15}/>Both are tested on the same {s.test.toLocaleString()} held-out rows.</li>
+          </ul>
+          <AnalysisSettings key={s.id} w={inputWorkspace} onReview={review}/>
         </> : <div className="setup-guide"><p>Your dataset supplies the examples both models learn from.</p><ul><li><Check size={15}/>Traditional MLR uses the six predictors.</li><li><Check size={15}/>Enhanced MLR adds your selected interactions.</li><li><Check size={15}/>Both are evaluated on the same held-out rows.</li></ul></div>}
         <div className="run-area">
-          {s && !declarationsReady && <p className="setup-notice" id="training-readiness">Complete the recorded-wait and input-availability declarations in Research documentation before training.</p>}
-          <button className="button primary run-button" aria-describedby={s && !declarationsReady ? 'training-readiness' : undefined} disabled={busy || !!rejected || !!step || !s || !declarationsReady} onClick={run}>{busy ? <LoaderCircle size={18} className="spinning"/> : <Play size={17}/>} {analyzing ? 'Training models...' : checking ? 'Checking file...' : w.working ? 'Please wait...' : 'Train & evaluate'}{!busy && <ArrowRight size={17}/>}</button>
-          <p>Accuracy is measured against recorded waits in the held-out test set.</p>
-          {!!s && s.flagged > s.reviewed && <button className="text-button" disabled={busy || !!rejected} onClick={review}>Review {s.flagged - s.reviewed} flagged observations</button>}
+          <button className="button primary run-button" disabled={busy || !!rejected || !!step || !s} onClick={run}>{busy ? <LoaderCircle size={18} className="spinning"/> : <Play size={17}/>} {analyzing ? 'Training models...' : checking ? 'Checking file...' : w.working ? 'Please wait...' : 'Train & evaluate'}{!busy && <ArrowRight size={17}/>}</button>
+          <p>One click trains both models. Accuracy is measured against recorded waits in the held-out test set.</p>
         </div>
       </section>
     </div>

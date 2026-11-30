@@ -65,7 +65,7 @@ def _build_figures(result, dark):
     validation = getattr(result, "validation", {}) or {}
     folds = validation.get("cv_folds")
     if folds is not None and len(folds):
-        figure, ax = new_chart(f"Cross-validation MSE across {len(folds)} folds (reviewed training data)", ylabel="Validation MSE (minutes squared)")
+        figure, ax = new_chart(f"Cross-validation MSE across {len(folds)} folds (IQR-controlled training data)", ylabel="Validation MSE (minutes squared)")
         boxes = ax.boxplot([folds["Baseline MSE"], folds["Enhanced MSE"]], patch_artist=True, widths=.5)
         ax.set_xticks([1, 2], ["Traditional (Baseline) MLR", "Enhanced MLR"])
         for box, color in zip(boxes["boxes"], [blue, teal]):

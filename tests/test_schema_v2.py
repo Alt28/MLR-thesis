@@ -114,7 +114,7 @@ def test_new_interaction_candidates_and_hierarchy(fixture_data):
     encoded = builder.transform(fixture_data, True)
     assert set(builder.main_columns) <= set(encoded.columns)
     assert all(len(factors) == 2 for factors in builder.interaction_columns.values())
-    assert ResearchConfig().higher_order_interactions == [('Vehicle Frequency', 'Time of Day', 'Day of Week')]
+    assert ResearchConfig().higher_order_interactions == [('Passenger Volume', 'Vehicle Frequency', 'Time of Day')]
     assert ResearchConfig().wait_thresholds == (5.0, 8.0, 12.0)
     with pytest.raises(ValueError, match='hierarchy'):
         ResearchConfig(hierarchical_interactions=False).validate()

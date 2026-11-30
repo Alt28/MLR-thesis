@@ -46,7 +46,7 @@ def test_complete_export(tmp_path, fixture_data):
     assert selected["Order"].tolist() == ["pairwise", "higher-order"]
     assert selected["Predictors"].tolist() == [" × ".join(t) for t in
         [*prepared.config.pairwise_interactions, *prepared.config.higher_order_interactions]]
-    assert specification.loc[specification["Added for Hierarchy"], "Predictors"].tolist() == ["Vehicle Frequency × Day of Week", "Time of Day × Day of Week"]
+    assert specification.loc[specification["Added for Hierarchy"], "Predictors"].tolist() == ["Passenger Volume × Time of Day", "Vehicle Frequency × Time of Day"]
     assert specification["Main Effects Retained"].all()
 
 

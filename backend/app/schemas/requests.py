@@ -33,3 +33,5 @@ class AnalysisRequest(RevisionRequest):
     approve_interactions: bool = False
     retain_remaining: bool = False
     retain_reason: str = Field(default="", max_length=2000)
+    # One-click training: record the standard declarations (recorded waits; inputs available at prediction time).
+    declare_inputs: bool = False

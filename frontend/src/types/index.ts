@@ -5,7 +5,7 @@ export const SCHEMA_VERSION = "station-calendar-v2"
 export interface ResearchConfig {
   schema_version: string; classification_approved: boolean; observed_targets_confirmed: boolean; prediction_inputs_available: boolean;
   test_size: number; random_state: number; split_method: 'random' | 'grouped'; split_group_column: string;
-  iqr_multiplier: number; iqr_columns: string[];
+  iqr_multiplier: number; iqr_columns: string[]; iqr_treatment?: "cap" | "review"; interaction_selection?: "automatic" | "manual";
   pairwise_interactions: string[][]; higher_order_interactions: string[][];
   center_interactions?: boolean; hierarchical_interactions?: boolean; cv_folds?: number; cv_repeats?: number;
   category_severity: Record<string, Record<string, number>>;

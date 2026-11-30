@@ -9,13 +9,33 @@ from src.research_protocol import source_declarations
 
 
 def test_no_review_change_does_not_claim_iqr_improvement(fixture_data):
-    result = run_experiment(prepare_experiment(fixture_data, ResearchConfig()))
+    result = run_experiment(prepare_experiment(fixture_data, ResearchConfig(iqr_treatment="review")))
     study = result.study
     assert study["metrics"].Arm.tolist() == ["A", "B", "C"]
     assert study["metrics"]["Test Rows"].tolist() == [16, 16, 16]
     np.testing.assert_allclose(study["predictions"]["A Predicted Wait"], study["predictions"]["B Predicted Wait"])
     assert not study["metadata"]["review_changed_training_data"]
     assert "not demonstrated" in study["comparisons"].iloc[0]["Outcome for second arm"]
+
+
+def test_iqr_cap_changes_only_controlled_arms_and_keeps_test_waits(fixture_data):
+    data = fixture_data.copy()
+    prepared0 = prepare_experiment(data, ResearchConfig())
+    rid = prepared0.training.index[0]
+    data.at[rid, "Passenger Volume"] = 100000.  # an extreme training value outside the fences
+    prepared = prepare_experiment(data, ResearchConfig())
+    result = run_experiment(prepared)
+    upper = prepared.iqr_bounds.loc["Passenger Volume", "Upper Bound"]
+    assert result.training.at[rid, "Passenger Volume"] == pytest.approx(upper)      # B/C training value capped
+    assert prepared.training.at[rid, "Passenger Volume"] == 100000.                 # original kept for arm A
+    assert (result.audit.Action == "cap").any()
+    assert result.study["metadata"]["review_changed_training_data"]
+    np.testing.assert_allclose(result.predictions[TARGET], prepared.test[TARGET])   # test waits never changed
+    # New observations are capped at the same training fences before prediction.
+    extreme = prepared.test.iloc[[0]].copy(); extreme["Passenger Volume"] = 1e7
+    at_fence = prepared.test.iloc[[0]].copy(); at_fence["Passenger Volume"] = upper
+    np.testing.assert_allclose(result.models.predict(extreme)["Baseline Predicted Waiting Time"],
+                               result.models.predict(at_fence)["Baseline Predicted Waiting Time"])
 
 
 def test_review_changes_only_reviewed_arms_and_keeps_identical_test(fixture_data):

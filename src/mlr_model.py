@@ -86,6 +86,17 @@ def variance_inflation(x):
 class MLRModels:
     def __init__(self, config):
         self.config = config
+        self.clip_bounds = None  # {predictor: (low, high)} training IQR fences applied to new observations
+
+    def _clip(self, data):
+        bounds = getattr(self, "clip_bounds", None)
+        if not bounds:
+            return data
+        data = data.copy()
+        for col, (low, high) in bounds.items():
+            if col in data:
+                data[col] = data[col].clip(low, high)
+        return data
 
     def fit(self, training, selection="both", inference=True):
         self.schema_version = SCHEMA_VERSION
@@ -140,7 +151,7 @@ class MLRModels:
         for label, enhanced, prefix in [("Baseline MLR", False, "Baseline"), ("Enhanced MLR", True, "Enhanced")]:
             if label not in self.models:
                 continue
-            prediction = self.models[label].predict(self.features.transform(data, enhanced))
+            prediction = self.models[label].predict(self.features.transform(self._clip(data), enhanced))
             if not np.isfinite(prediction).all():
                 raise ValueError("Model produced non-finite predictions.")
             output[f"{prefix} Predicted Waiting Time"] = prediction
