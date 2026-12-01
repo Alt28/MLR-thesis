@@ -187,6 +187,18 @@ def validation_report(prepared, training, models, classifier, predictions, study
         notes.append(f"Cross-validation unavailable: {exc}")
     report["classification_agreement"], report["classification_confusion"] = classification_agreement(
         classifier, prepared.test, predictions)
+    # SOP 3 comparison: the same seven-factor rules applied to the Traditional (arm B) and Enhanced (arm C) predictions,
+    # each compared with the condition obtained from the actual wait.
+    try:
+        traditional = classifier.classify(prepared.test, study["predictions"]["B Predicted Wait"])
+        trad_summary, _ = classification_agreement(classifier, prepared.test, traditional)
+        enh = report["classification_agreement"].set_index("Measure")["Value"]
+        trad = trad_summary.set_index("Measure")["Value"]
+        keep = ["Exact agreement (%)", "Agreement within one condition level (%)", "Cohen's kappa", "Linear-weighted Cohen's kappa", "Waiting-time factor agreement (%)"]
+        report["classification_comparison"] = pd.DataFrame(
+            [{"Measure": m, "Traditional MLR": trad.get(m), "Enhanced MLR": enh.get(m)} for m in keep])
+    except Exception as exc:  # reported, never fatal
+        notes.append(f"Traditional-vs-Enhanced classification comparison unavailable: {exc}")
     report["vif"] = models.vif_table()
     report["notes"] = notes
     return report

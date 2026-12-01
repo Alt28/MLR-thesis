@@ -15,7 +15,7 @@ from .irregularity_detection import review_bundle
 from .interaction_terms import interaction_specification
 
 VALIDATION_TABLES = ("vif", "heldout_significance", "cv_summary", "cv_significance", "cv_folds",
-                     "classification_agreement", "classification_confusion")
+                     "classification_agreement", "classification_confusion", "classification_comparison")
 
 
 def json_safe(value):
