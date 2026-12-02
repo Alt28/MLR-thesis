@@ -10,6 +10,7 @@ import { friendlyError } from '../services/presentation'
 import { api } from '../services/api'
 import type { PredictionDataset } from '../components/PredictionOnly'
 import { SOPSolutions } from '../components/SOPSolutions'
+import { trainedAt } from './PredictionPage'
 import { WorkflowHeading, ComparisonEmpty } from '../components/WorkflowUI'
 
 export function AnalysisPage({w, onPredictionDataset}: {w: Workspace; onPredictionDataset: (dataset: PredictionDataset) => void}) {
@@ -60,7 +61,7 @@ export function AnalysisPage({w, onPredictionDataset}: {w: Workspace; onPredicti
       </section>
       <section className="panel workflow-setup" aria-labelledby="training-setup-title">
         <div className="workflow-card-heading"><span className="heading-icon"><SlidersHorizontal size={19}/></span><div><h2 id="training-setup-title">Model setup</h2><p>Train and evaluate both models</p></div><span className="small-badge">02</span></div>
-        <label>Saved training dataset<select aria-label="Saved training dataset" value={s?.id || ''} disabled={busy || !w.experiments.some(item => item.compatible)} onChange={e => void w.select(e.target.value).catch(() => {})}><option value="" disabled>Select a dataset</option>{w.experiments.filter(item => item.compatible).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label>Saved training dataset<select aria-label="Saved training dataset" value={s?.id || ''} disabled={busy || !w.experiments.some(item => item.compatible)} onChange={e => void w.select(e.target.value).catch(() => {})}><option value="" disabled>Select a dataset</option>{[...w.experiments].filter(item => item.compatible).sort((x, y) => Date.parse(y.created) - Date.parse(x.created)).map((item, index) => <option key={item.id} value={item.id}>{item.name} · {item.status === 'complete' ? 'trained' : 'uploaded'} {trainedAt(item.created)}{index === 0 ? ' (latest)' : ''}</option>)}</select></label>
         {s ? <>
           <div className="split-summary"><div><strong>{s.training.toLocaleString()}</strong><span>Training rows</span></div><div><strong>{s.test.toLocaleString()}</strong><span>Held-out test rows</span></div></div>
           <ul className="setup-steps">

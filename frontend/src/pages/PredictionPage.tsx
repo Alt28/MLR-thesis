@@ -11,6 +11,8 @@ import { api } from '../services/api'
 import { SCHEMA_VERSION } from '../types'
 import type { Experiment, PredictionOutput } from '../types'
 
+export const trainedAt = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, {month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'}) }
+
 export function PredictionPage({w, incoming, consumeIncoming}: {w: Workspace; incoming: PredictionDataset | null; consumeIncoming: () => void}) {
   const [dataset, setDataset] = useState<PredictionDataset | null>(null)
   const [result, setResult] = useState<PredictionOutput | null>(null)
@@ -29,7 +31,8 @@ export function PredictionPage({w, incoming, consumeIncoming}: {w: Workspace; in
   const resultPanel = useRef<HTMLElement>(null)
   const busy = w.busy || checking || predicting || loadingModel
   const sourceReview = dataset?.inspection.purpose === 'source_review'
-  const candidates = w.experiments.filter(item => item.compatible && item.status === 'complete' && (mode === 'unknown' || item.transport_mode === mode))
+  const candidates = [...w.experiments].filter(item => item.compatible && item.status === 'complete' && (mode === 'unknown' || item.transport_mode === mode))
+    .sort((x, y) => Date.parse(y.created) - Date.parse(x.created))  // newest training run first
   const selected = candidates.find(item => item.id === modelId)
   const modelReady = !sourceReview && !!selected && model?.id === selected.id && model.revision === selected.revision && model.status === 'complete' && model.schema_version === SCHEMA_VERSION && model.transport_mode === mode
   const modeName = mode === 'train' ? 'Train' : 'Bus'
@@ -101,8 +104,8 @@ export function PredictionPage({w, incoming, consumeIncoming}: {w: Workspace; in
       <section className="panel workflow-setup" aria-labelledby="prediction-model-title">
         <div className="workflow-card-heading"><span className="heading-icon"><GitBranch size={19}/></span><div><h2 id="prediction-model-title">Trained models</h2><p>Use the matching bus or train models</p></div><span className="small-badge">02</span></div>
         <label>Transport mode<select aria-label="Prediction dataset mode" value={mode} disabled={busy || (!!dataset && dataset.inspection.transport_mode !== 'unknown')} onChange={e => {request.current++; setMode(e.target.value); setResult(null); setInputsAvailable(false)}}><option value="unknown">Select Bus or Train</option><option value="bus">Bus</option><option value="train">Train</option></select></label>
-        <label className="model-select-label">Saved training run<select aria-label="Saved model dataset" value={selected?.id || ''} disabled={busy || !candidates.length} onChange={e => setModelId(e.target.value)}><option value="" disabled>{candidates.length ? 'Choose a trained model' : 'No compatible trained models'}</option>{candidates.map(item => <option key={item.id} value={item.id}>{item.name} — Revision {item.revision}</option>)}</select></label>
-        {model && selected && <div className="selected-model-card"><span className="model-ready-dot"/><div><strong>Traditional + Enhanced MLR</strong><p>{model.transport_mode === 'train' ? 'Train' : 'Bus'} models · Revision {model.revision}</p><small>Use the same units, stations and category definitions as the training data.</small></div></div>}
+        <label className="model-select-label">Saved training run<select aria-label="Saved model dataset" value={selected?.id || ''} disabled={busy || !candidates.length} onChange={e => setModelId(e.target.value)}><option value="" disabled>{candidates.length ? 'Choose a trained model' : 'No compatible trained models'}</option>{candidates.map((item, index) => <option key={item.id} value={item.id}>{item.name} · trained {trainedAt(item.created)}{index === 0 ? ' (latest)' : ''}</option>)}</select></label>
+        {model && selected && <div className="selected-model-card"><span className="model-ready-dot"/><div><strong>Traditional + Enhanced MLR</strong><p>{model.transport_mode === 'train' ? 'Train' : 'Bus'} models · trained {trainedAt(model.created)}</p><small>Use the same units, stations and category definitions as the training data.</small></div></div>}
         {dataset && !sourceReview && <label className="checkbox-line prediction-consent"><input type="checkbox" aria-label="Confirm prediction input availability" checked={inputsAvailable} disabled={busy} onChange={e => {setInputsAvailable(e.target.checked); setResult(null)}}/><span>These passenger and vehicle counts were available at prediction time, from completed observation windows.</span></label>}
         {blockReason && <div id="model-block-reason" className="setup-notice" role="status"><p>{blockReason}</p>{dataset && !sourceReview && mode !== 'unknown' && !candidates.length && <a href="#/training">Go to Training<ArrowRight size={14}/></a>}</div>}
         <div className="run-area"><button className="button primary run-button" disabled={busy || !!rejected || !!blockReason} aria-describedby={blockReason ? 'model-block-reason' : undefined} onClick={() => void predict()}>{busy ? <LoaderCircle size={18} className="spinning"/> : <Play size={17}/>} {predicting ? 'Generating predictions...' : checking ? 'Checking file...' : loadingModel ? 'Loading models...' : 'Generate predictions'}{!busy && <ArrowRight size={17}/>}</button><p>Predicted times appear in their own columns. Actual Waiting Time stays blank.</p></div>
