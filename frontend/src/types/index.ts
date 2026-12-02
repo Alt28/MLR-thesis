@@ -44,7 +44,7 @@ export interface ExperimentListItem { id: string; name: string; created: string;
 export interface DatasetInspection {
   purpose: 'training' | 'prediction' | 'source_review'; rows: number; recorded_waits: number; unknown_waits: number;
   missing_predictors: Record<string, number>; source_notes: string[];
-  target_column_present: boolean; schema_version: string; preview: Row[]; columns: string[]; transport_mode: string; warnings: string[];
+  target_column_present: boolean; schema_version: string; preview: Row[]; all_rows?: Row[] | null; columns: string[]; transport_mode: string; warnings: string[];
 }
 export interface TableResult { columns: string[]; rows: Row[]; total: number; offset: number }
 export interface PredictionOutput {
@@ -54,6 +54,16 @@ export interface PredictionOutput {
     station_count: number; ungrouped_records: number; aggregation?: string;
   };
   experiment_id: string; model_revision: number;
+  sop_summary?: PredictionSOPSummary;
+}
+export interface PredictionSOPSummary {
+  rows: number;
+  sop1: {predictor: string; lower: number; upper: number; above: number; below: number; max_value: number | null}[];
+  sop1_waits?: {without_mean: number; with_mean: number; without_min: number; with_min: number; without_max: number; with_max: number;
+    capped_rows: number; without_capped_mean: number | null; with_capped_mean: number | null; mean_abs_change: number; max_abs_change: number} | null;
+  sop2: {traditional_mean: number; enhanced_mean: number; traditional_min: number; enhanced_min: number; traditional_max: number;
+    enhanced_max: number; mean_abs_difference: number; max_abs_difference: number; share_over_one_minute: number};
+  sop3: {enhanced_counts: Record<string, number>; traditional_counts: Record<string, number>; same_condition_pct: number | null};
 }
 export const PREDICTORS = ['Passenger Volume', 'Vehicle Frequency', 'Station / Stop', 'Time of Day', 'Day of Week', 'Month of Year']
 export const CATEGORICAL = ['Station / Stop', 'Time of Day', 'Day of Week', 'Month of Year']

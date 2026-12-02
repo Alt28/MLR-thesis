@@ -51,10 +51,8 @@ function Meter({score}: {score: number | null}) {
   </span>
 }
 
-export function ExplainDrawer({s, rows, position, onMove, close}: {
-  s: Experiment; rows: Row[]; position: number; onMove: (position: number) => void; close: () => void
-}) {
-  const row = rows[position]
+/** Station condition, both predictions and the seven-factor breakdown for one observation. */
+export function ConditionExplanation({s, row, technical = true}: {s: Experiment; row: Row; technical?: boolean}) {
   const score = num(row['Multi-Factor Station Score'])
   const label = score === null ? 'Requires Researcher Decision' : String(row['Overall Station Classification'])
   const band = LABELS.indexOf(label)
@@ -65,6 +63,55 @@ export function ExplainDrawer({s, rows, position, onMove, close}: {
   const unit = (f: string) => f === 'Passenger Volume' ? 'passengers' : f === 'Vehicle Frequency' ? 'vehicles/hour' : f === 'Predicted Waiting Time' ? 'min' : ''
   const value = (f: string) => f === 'Predicted Waiting Time' ? fmt(row['Enhanced Predicted Waiting Time'])
     : f === 'Station / Stop' ? station(row) : typeof row[f] === 'number' ? fmt(row[f], 0) : String(row[f] ?? '—')
+  return <div className="condition-explanation">
+      <section className={`explain-hero tone-${tone}`} aria-label="Station condition">
+      <span className="explain-eyebrow">Station condition</span>
+      <strong className="explain-label">{label}</strong>
+      <div className="explain-gauge" role="img" aria-label={`Multi-Factor Score ${score === null ? 'not available' : score.toFixed(2)} out of 3`}>
+        <div className="explain-track">{LABELS.map((name, i) => <span key={name} className={`seg tone-${TONES[i]}${i === band ? ' current' : ''}`}
+          style={{flexGrow: bounds[i + 1] - bounds[i]}} title={`${name}: ${bounds[i].toFixed(2)}–${bounds[i + 1].toFixed(2)}`}/>)}</div>
+        {score !== null && <span className="explain-marker" style={{left: `${(score / 3) * 100}%`}}><b>{score.toFixed(2)}</b></span>}
+        <div className="explain-scale">{LABELS.map((name, i) => <span key={name} style={{flexGrow: bounds[i + 1] - bounds[i]}}>{name.replace(' Operation', '').replace(' Delay', '')}</span>)}</div>
+        <div className="explain-ends"><span>0</span><span>3</span></div>
+      </div>
+    </section>
+
+    <div className="explain-values">
+      <div><span>Traditional MLR</span><strong>{fmt(row['Baseline Predicted Waiting Time'])}<small> min</small></strong></div>
+      <div className="enhanced"><span>Enhanced MLR</span><strong>{fmt(row['Enhanced Predicted Waiting Time'])}<small> min</small></strong></div>
+      {actual !== null && <div><span>Actual wait</span><strong>{fmt(actual)}<small> min</small></strong></div>}
+    </div>
+
+    <section aria-label="Seven factors">
+      <h3 className="explain-title">Why this condition?</h3>
+      <p className="explain-hint">Each factor scores from 0 (Normal) to 3 (Severe), using rules learned from the training data.</p>
+      <ul className="explain-factors">{FACTORS.map((f, i) => <li key={f.key}>
+        <span className="explain-icon">{f.icon}</span>
+        <div className="explain-copy">
+          <div className="explain-row"><strong>{f.label}</strong><span className="explain-value">{value(f.key)}{unit(f.key) && <small> {unit(f.key)}</small>}</span></div>
+          <p>{reason(s, row, f.key, scores[i])}</p>
+        </div>
+        <div className="explain-score"><Meter score={scores[i]}/><span className={`explain-pill tone-${scores[i] === null ? 'none' : TONES[scores[i]!]}`}>{scores[i] === null ? 'Unresolved' : SEVERITIES[scores[i]!]}</span></div>
+      </li>)}</ul>
+    </section>
+
+    <div className="explain-sum">
+      <span>Multi-Factor Score</span>
+      <div>{scores.map((v, i) => <b key={i} className={`tone-${v === null ? 'none' : TONES[v]}`}>{v ?? '—'}</b>)}</div>
+      <strong>{score === null ? 'Not available' : `(${scores.join(' + ')}) ÷ 7 = ${score.toFixed(2)}`}</strong>
+    </div>
+
+    {technical && <details className="disclosure explain-technical">
+      <summary>Technical details (quartiles, coefficients, rule sources)</summary>
+      <div className="disclosure-body"><StationCondition s={s} row={row} expanded/></div>
+    </details>}
+  </div>
+}
+
+export function ExplainDrawer({s, rows, position, onMove, close}: {
+  s: Experiment; rows: Row[]; position: number; onMove: (position: number) => void; close: () => void
+}) {
+  const row = rows[position]
   const go = (p: number) => { if (p >= 0 && p < rows.length) onMove(p) }
 
   return <Modal title={station(row)} close={close} className="explain-drawer">
@@ -81,47 +128,7 @@ export function ExplainDrawer({s, rows, position, onMove, close}: {
         </div>
       </div>
 
-      <section className={`explain-hero tone-${tone}`} aria-label="Station condition">
-        <span className="explain-eyebrow">Station condition</span>
-        <strong className="explain-label">{label}</strong>
-        <div className="explain-gauge" role="img" aria-label={`Multi-Factor Score ${score === null ? 'not available' : score.toFixed(2)} out of 3`}>
-          <div className="explain-track">{LABELS.map((name, i) => <span key={name} className={`seg tone-${TONES[i]}${i === band ? ' current' : ''}`}
-            style={{flexGrow: bounds[i + 1] - bounds[i]}} title={`${name}: ${bounds[i].toFixed(2)}–${bounds[i + 1].toFixed(2)}`}/>)}</div>
-          {score !== null && <span className="explain-marker" style={{left: `${(score / 3) * 100}%`}}><b>{score.toFixed(2)}</b></span>}
-          <div className="explain-scale">{LABELS.map((name, i) => <span key={name} style={{flexGrow: bounds[i + 1] - bounds[i]}}>{name.replace(' Operation', '').replace(' Delay', '')}</span>)}</div>
-          <div className="explain-ends"><span>0</span><span>3</span></div>
-        </div>
-      </section>
-
-      <div className="explain-values">
-        <div><span>Traditional MLR</span><strong>{fmt(row['Baseline Predicted Waiting Time'])}<small> min</small></strong></div>
-        <div className="enhanced"><span>Enhanced MLR</span><strong>{fmt(row['Enhanced Predicted Waiting Time'])}<small> min</small></strong></div>
-        {actual !== null && <div><span>Actual wait</span><strong>{fmt(actual)}<small> min</small></strong></div>}
-      </div>
-
-      <section aria-label="Seven factors">
-        <h3 className="explain-title">Why this condition?</h3>
-        <p className="explain-hint">Each factor scores from 0 (Normal) to 3 (Severe), using rules learned from the training data.</p>
-        <ul className="explain-factors">{FACTORS.map((f, i) => <li key={f.key}>
-          <span className="explain-icon">{f.icon}</span>
-          <div className="explain-copy">
-            <div className="explain-row"><strong>{f.label}</strong><span className="explain-value">{value(f.key)}{unit(f.key) && <small> {unit(f.key)}</small>}</span></div>
-            <p>{reason(s, row, f.key, scores[i])}</p>
-          </div>
-          <div className="explain-score"><Meter score={scores[i]}/><span className={`explain-pill tone-${scores[i] === null ? 'none' : TONES[scores[i]!]}`}>{scores[i] === null ? 'Unresolved' : SEVERITIES[scores[i]!]}</span></div>
-        </li>)}</ul>
-      </section>
-
-      <div className="explain-sum">
-        <span>Multi-Factor Score</span>
-        <div>{scores.map((v, i) => <b key={i} className={`tone-${v === null ? 'none' : TONES[v]}`}>{v ?? '—'}</b>)}</div>
-        <strong>{score === null ? 'Not available' : `(${scores.join(' + ')}) ÷ 7 = ${score.toFixed(2)}`}</strong>
-      </div>
-
-      <details className="disclosure explain-technical">
-        <summary>Technical details (quartiles, coefficients, rule sources)</summary>
-        <div className="disclosure-body"><StationCondition s={s} row={row} expanded/></div>
-      </details>
+      <ConditionExplanation s={s} row={row}/>
     </div>
   </Modal>
 }

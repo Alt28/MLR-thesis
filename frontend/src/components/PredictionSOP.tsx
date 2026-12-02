@@ -1,0 +1,141 @@
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { ArrowRight, Check, Info } from 'lucide-react'
+import type { Cell, Experiment, PredictionSOPSummary, Row } from '../types'
+import { LABELS } from '../types'
+import { Modal } from './Common'
+import { DataTable } from './DataTable'
+import { Compare, titles } from './SOPSolutions'
+import { StationCondition } from './StationCondition'
+
+const fix = (v: number | null | undefined, d = 2) => typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : '—'
+const fence = (v: number) => Number.isInteger(v) ? v.toLocaleString() : v.toFixed(1)
+const numeric = (v: Cell) => typeof v === 'number' && Number.isFinite(v) ? v : null
+const text = (v: Cell) => v == null ? '' : String(v)
+const shortId = (v: Cell) => { const id = text(v); return id.length > 18 ? `${id.slice(0, 16)}…` : id }
+const TRAD = 'Baseline Predicted Waiting Time', ENH = 'Enhanced Predicted Waiting Time', RAW = 'Traditional Without IQR Control Predicted Waiting Time'
+const LIMIT = 50
+
+function Plain({heads, rows, label}: {heads: string[]; rows: ReactNode[][]; label: string}) {
+  return <div className="table-scroll"><table className="prediction-evidence-table" aria-label={label}>
+    <thead><tr>{heads.map(h => <th key={h}>{h}</th>)}</tr></thead>
+    <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, k) => <td key={k}>{c}</td>)}</tr>)}</tbody>
+  </table></div>
+}
+
+/** Traditional vs Enhanced, by problem, for new observations. There are no actual waits here, so no accuracy is claimed. */
+export function PredictionSOP({s, summary, rows: records}: {s: Experiment; summary: PredictionSOPSummary; rows: Row[]}) {
+  const {sop1, sop2, sop3, rows} = summary
+  const waits = summary.sop1_waits
+  const [open, setOpen] = useState<number | null>(null)
+  const [picked, setPicked] = useState<Row | null>(null)
+  const breakdown = useRef<HTMLDivElement>(null)
+  const outside = sop1.reduce((n, p) => n + p.above + p.below, 0)
+  const terms = [...s.config.pairwise_interactions, ...s.config.higher_order_interactions].map(t => t.join(' × '))
+  const enhCounts = sop3.enhanced_counts, tradCounts = sop3.traditional_counts
+  const shown = LABELS.filter(label => enhCounts[label] || tradCounts[label])
+
+  // Evidence is built from this file's rows and the saved training run; nothing is refitted in the browser.
+  const capped = useMemo(() => records.flatMap(row => sop1.flatMap(p => {
+    const v = numeric(row[p.predictor])
+    if (v === null || (v <= p.upper && v >= p.lower)) return []
+    return [[shortId(row['Record ID']), text(row['Station / Stop']), p.predictor, v.toLocaleString(), fence(Math.min(Math.max(v, p.lower), p.upper)),
+      fix(numeric(row[RAW])), fix(numeric(row[TRAD]))]]
+  })), [records, sop1])
+  const differences = useMemo(() => records.map(row => ({row, t: numeric(row[TRAD]), e: numeric(row[ENH])}))
+    .filter(x => x.t !== null && x.e !== null)
+    .sort((a, b) => Math.abs((b.e as number) - (b.t as number)) - Math.abs((a.e as number) - (a.t as number))), [records])
+  const explain = (row: Row) => {
+    setPicked(row)
+    requestAnimationFrame(() => breakdown.current?.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}))
+  }
+  const where = (row: Row) => [text(row['Station / Stop']), text(row['Day of Week']), text(row['Time of Day'])].filter(Boolean).join(' · ')
+
+  return <section className="sop-solutions prediction-sop" aria-labelledby="prediction-sop-title">
+    <div className="sop-heading"><span className="eyebrow">STATEMENT OF THE PROBLEM</span><h2 id="prediction-sop-title">Traditional vs Enhanced, by problem</h2>
+      <p>Each panel compares the Traditional MLR with the enhanced workflow on these {rows.toLocaleString()} new observations. They have no recorded waits, so accuracy is shown on the Training page. Open the details only if you need the evidence tables.</p></div>
+    <div className="sop-compare-list">
+
+      <article className="panel sop-compare">
+        <div className="sop-compare-head"><span className="sop-number">1</span><div><h3>{titles[0]}</h3>
+          <p><strong>Problem:</strong> an extreme input can push a prediction far off. <strong>Enhancement:</strong> Passenger Volume and Vehicle Frequency outside the training IQR fences are capped at the fence before predicting.</p></div></div>
+        <Compare left="Traditional · without IQR control (Arm A)" right="Enhanced · with IQR control (Arm B)" change={false} lines={[
+          ...(waits ? [
+            {label: 'Average predicted wait', unit: `minutes · all ${rows.toLocaleString()} observations`, trad: fix(waits.without_mean), enh: fix(waits.with_mean)},
+            ...(waits.capped_rows ? [{label: 'Average predicted wait, capped rows', unit: `minutes · ${waits.capped_rows.toLocaleString()} observations with an extreme input`, trad: fix(waits.without_capped_mean), enh: fix(waits.with_capped_mean)}] : []),
+            {label: 'Shortest predicted wait', unit: 'minutes', trad: fix(waits.without_min), enh: fix(waits.with_min)},
+            {label: 'Longest predicted wait', unit: 'minutes', trad: fix(waits.without_max), enh: fix(waits.with_max)},
+          ] : []),
+          ...sop1.map(p => ({label: `${p.predictor} above the fence`, unit: `upper fence ${fence(p.upper)}`, trad: `${p.above.toLocaleString()} used as entered`, enh: `${p.above.toLocaleString()} capped at ${fence(p.upper)}`})),
+        ]}/>
+        <p className="sop-facts">Both use Traditional MLR · Arm A is fitted on the original training data, Arm B on the IQR-controlled data · fences {sop1.map(p => p.lower > 0 ? `${p.predictor} ${fence(p.lower)} to ${fence(p.upper)}` : `${p.predictor} up to ${fence(p.upper)}`).join(' · ')}</p>
+        <p className="sop-verdict">{outside ? <Check size={16} aria-hidden="true"/> : <Info size={16} aria-hidden="true"/>}<span>{outside
+          ? <><b>{outside.toLocaleString()}</b> input value{outside === 1 ? ' was' : 's were'} outside the training fences and capped{waits ? <>; IQR control changed the predicted wait by <b>{fix(waits.mean_abs_change)} min</b> on average (up to {fix(waits.max_abs_change)} min)</> : ''}.</>
+          : <>All inputs are inside the training fences, so no value needed capping{waits ? <>; the predicted wait still differs by {fix(waits.mean_abs_change)} min on average because Arm B was fitted on IQR-controlled training data</> : ''}.</>}</span></p>
+        <button className="text-button sop-more" onClick={() => setOpen(0)}>View SOP 1 evidence<ArrowRight size={15}/></button>
+      </article>
+
+      <article className="panel sop-compare">
+        <div className="sop-compare-head"><span className="sop-number">2</span><div><h3>{titles[1]}</h3>
+          <p><strong>Problem:</strong> additive MLR gives each factor the same effect in every situation. <strong>Enhancement:</strong> the Enhanced MLR adds {terms.length ? terms.join('; ') : 'the selected interaction terms'}, so one factor's effect can depend on another.</p></div></div>
+        <Compare left="Traditional MLR" right="Enhanced MLR" change={false} lines={[
+          {label: 'Average predicted wait', unit: 'minutes', trad: fix(sop2.traditional_mean), enh: fix(sop2.enhanced_mean)},
+          {label: 'Shortest predicted wait', unit: 'minutes', trad: fix(sop2.traditional_min), enh: fix(sop2.enhanced_min)},
+          {label: 'Longest predicted wait', unit: 'minutes', trad: fix(sop2.traditional_max), enh: fix(sop2.enhanced_max)},
+        ]}/>
+        <p className="sop-facts">Same inputs for both models · only the interaction terms differ</p>
+        <p className="sop-verdict"><Check size={16} aria-hidden="true"/><span>The two models differ by <b>{fix(sop2.mean_abs_difference)} min</b> on average (up to {fix(sop2.max_abs_difference)} min); {fix(sop2.share_over_one_minute, 1)}% of observations differ by more than 1 minute. These are the situations where the combined effects matter.</span></p>
+        <button className="text-button sop-more" onClick={() => setOpen(1)}>View SOP 2 evidence<ArrowRight size={15}/></button>
+      </article>
+
+      <article className="panel sop-compare">
+        <div className="sop-compare-head"><span className="sop-number">3</span><div><h3>{titles[2]}</h3>
+          <p><strong>Problem:</strong> a prediction in minutes does not tell staff whether the station is normal or delayed. <strong>Enhancement:</strong> seven factors are scored 0–3 and averaged into Normal, Minor, Moderate or Severe.</p></div></div>
+        <Compare left="Traditional MLR output" right="Enhanced MLR output" change={false} lines={[
+          {label: 'Output', trad: 'Minutes only', enh: 'Minutes + station condition'},
+          ...shown.map(label => ({label, unit: 'observations', trad: (tradCounts[label] || 0).toLocaleString(), enh: (enhCounts[label] || 0).toLocaleString()})),
+          {label: 'Same condition from both predictions', unit: '% of observations', trad: '—', enh: sop3.same_condition_pct === null ? '—' : `${fix(sop3.same_condition_pct, 1)}%`},
+        ]}/>
+        <p className="sop-facts">Traditional MLR reports minutes only; its column shows the condition its prediction would get, for comparison</p>
+        <p className="sop-verdict"><Check size={16} aria-hidden="true"/><span>Every observation gets a station condition: {shown.map(label => `${label} ${(enhCounts[label] || 0).toLocaleString()}`).join(' · ')}.</span></p>
+        <button className="text-button sop-more" onClick={() => setOpen(2)}>View SOP 3 evidence<ArrowRight size={15}/></button>
+      </article>
+    </div>
+
+    {open !== null && <Modal title={titles[open]} close={() => {setOpen(null); setPicked(null)}} className="wide-modal sop-evidence"><div className="modal-body">
+      {open === 0 && <>
+        <p>Fences are learned from the training data only: lower = Q1 − {s.config.iqr_multiplier} × IQR, upper = Q3 + {s.config.iqr_multiplier} × IQR, with IQR = Q3 − Q1. Passenger Volume and Vehicle Frequency of each new observation are capped at the nearest fence before the IQR-controlled models predict; the Traditional model without IQR control (Arm A) uses them as entered.</p>
+        <h3>IQR fences (training data)</h3>
+        <DataTable s={s} name="bounds"/>
+        <h3>Inputs capped in this file (entered → used)</h3>
+        {capped.length ? <>
+          <Plain label="Capped prediction inputs" heads={['Record ID', 'Station / Stop', 'Predictor', 'Entered', 'Used', 'Wait without IQR (min)', 'Wait with IQR (min)']} rows={capped.slice(0, LIMIT)}/>
+          {capped.length > LIMIT && <p className="section-caption">First {LIMIT} of {capped.length.toLocaleString()} capped values.</p>}
+        </> : <p>No input in this file was outside the training fences.</p>}
+      </>}
+      {open === 1 && <>
+        <h3>Selected interaction terms</h3>
+        {terms.length ? <ul className="sop-terms">{terms.map(term => <li key={term}>{term}</li>)}</ul> : <p>No interactions selected.</p>}
+        <p className="section-caption">All six predictors stay as main effects in both models. The Enhanced MLR also has the interaction terms, so the difference between the two predictions shows where the combined effects change the estimate.</p>
+        <h3>Largest differences between the two predictions</h3>
+        <Plain label="Largest prediction differences" heads={['Record ID', 'Observation', 'Passenger Volume', 'Vehicle Frequency', 'Traditional (min)', 'Enhanced (min)', 'Difference']}
+          rows={differences.slice(0, 20).map(({row, t, e}) => [shortId(row['Record ID']), where(row), text(row['Passenger Volume']), text(row['Vehicle Frequency']),
+            fix(t), fix(e), `${(e as number) - (t as number) >= 0 ? '+' : '−'}${Math.abs((e as number) - (t as number)).toFixed(2)}`])}/>
+        {s.config.interaction_selection !== 'manual' && <details className="disclosure"><summary>All combinations tested on the training data</summary><div className="disclosure-body">
+          <p className="section-caption">Each candidate was added alone to the Traditional model and scored by 5-fold cross-validated MSE on the IQR-controlled training rows (lower is better).</p>
+          <DataTable s={s} name="interaction_screening"/></div></details>}
+        <details className="disclosure"><summary>Fitted coefficients of both models</summary><div className="disclosure-body"><DataTable s={s} name="coefficients"/></div></details>
+      </>}
+      {open === 2 && <>
+        <p>Score = (six predictor severities + predicted-wait severity) ÷ 7, from 0 (normal) to 3 (severe). Condition boundaries: {s.config.station_thresholds.join(', ')}. Predicted-wait bands: {s.config.wait_thresholds.join(', ')} minutes.</p>
+        <p>Select an observation to see its seven scores and the rule used for each.</p>
+        <Plain label="Station conditions for these observations" heads={['Record ID', 'Observation', 'Traditional (min)', 'Enhanced (min)', 'Station condition', 'Score', '']}
+          rows={records.slice(0, LIMIT).map(row => [shortId(row['Record ID']), where(row), fix(numeric(row[TRAD])), fix(numeric(row[ENH])),
+            text(row['Overall Station Classification']), fix(numeric(row['Multi-Factor Station Score'])),
+            <button type="button" className="text-button" onClick={() => explain(row)}>Explain scores</button>])}/>
+        {records.length > LIMIT && <p className="section-caption">First {LIMIT} of {records.length.toLocaleString()} observations. Use Explain in the main table for any other row.</p>}
+        <div ref={breakdown} className="sop-breakdown">{picked && <><p className="observation-label">Observation <strong>{text(picked['Record ID'])}</strong></p><StationCondition s={s} row={picked} expanded/></>}</div>
+        <details className="disclosure"><summary>Training thresholds and category evidence</summary><div className="disclosure-body"><DataTable s={s} name="thresholds"/><DataTable s={s} name="evidence"/></div></details>
+      </>}
+    </div></Modal>}
+  </section>
+}

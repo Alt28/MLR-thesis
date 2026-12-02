@@ -6,7 +6,7 @@ import type { LibraryDataset } from '../services/datasetLibrary'
 import { Modal } from './Common'
 import { friendlyError } from '../services/presentation'
 
-export function CloudImport({w, upload}: {w: Workspace; upload: (file: File) => Promise<boolean>}) {
+export function CloudImport({w, upload, context = 'training'}: {w: Workspace; upload: (file: File) => Promise<boolean>; context?: 'training' | 'prediction'}) {
   const [open, setOpen] = useState(false)
   const [datasetLibrary, setLibrary] = useState<LibraryDataset[]>([])
   const [listing, setListing] = useState(false)
@@ -37,7 +37,12 @@ export function CloudImport({w, upload}: {w: Workspace; upload: (file: File) => 
   const [error, setError] = useState('')
   const [loadingId, setLoadingId] = useState<string | null>(null)
   const busy = w.busy || loadingId !== null
-  const matches = datasetLibrary.filter(item => `${item.title} ${item.mode} ${item.filename}`.toLowerCase().includes(query.trim().toLowerCase()))
+  // Each page lists only its own kind of file: recorded waits for Training, blank waits for Prediction.
+  const forPage = datasetLibrary.filter(item => {
+    const purpose = item.purpose ?? (item.kind === 'source_review' ? 'both' : item.filename.toUpperCase().includes('PREDICTION') ? 'prediction' : 'training')
+    return purpose === 'both' || purpose === context
+  })
+  const matches = forPage.filter(item => `${item.title} ${item.mode} ${item.filename}`.toLowerCase().includes(query.trim().toLowerCase()))
   const select = async (item: LibraryDataset) => {
     setError(''); setLoadingId(item.id)
     try {
@@ -53,8 +58,8 @@ export function CloudImport({w, upload}: {w: Workspace; upload: (file: File) => 
   }
   return <>
     <button className="button cloud-import-trigger" disabled={w.busy} onClick={() => {setError(''); setQuery(''); setOpen(true)}}><LibraryBig size={18}/>Dataset Library</button>
-    {open && <Modal title="Dataset library on this server" className="cloud-import-modal dataset-library-modal" close={() => setOpen(false)} canClose={!busy}>
-      <div className="library-navigation"><p>Select a dataset from the library, or use Upload Dataset to choose your own file.</p></div>
+    {open && <Modal title={context === 'prediction' ? 'Prediction datasets (blank waiting times)' : 'Training datasets (recorded waiting times)'} className="cloud-import-modal dataset-library-modal" close={() => setOpen(false)} canClose={!busy}>
+      <div className="library-navigation"><p>{context === 'prediction' ? 'New observations with Actual Waiting Time left blank, for predicting with a trained model.' : 'Observations with recorded Actual Waiting Time, for training and testing the models.'} Select one, or use Upload Dataset to choose your own file.</p></div>
         <div className="library-search-area">
           <label className="library-search"><Search size={18} aria-hidden="true"/><input aria-label="Search library datasets" type="search" placeholder="Search by name or transport mode…" value={query} disabled={busy} onChange={e => {setQuery(e.target.value); setError('')}}/></label>
           <p className="library-disclosure">Files are checked before import. Source notes remain available with the dataset.</p>

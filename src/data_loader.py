@@ -170,10 +170,14 @@ def inspect_dataset_bytes(name, content):
             "recorded_waits": recorded, "unknown_waits": len(data) - recorded,
             "target_column_present": TARGET in data.columns, "schema_version": SCHEMA_VERSION,
             "preview": json.loads(data.head(20).to_json(orient="records")),
+            # Small files (prediction sets) also return every row for the "View Full Dataset" window.
+            "all_rows": json.loads(data.to_json(orient="records")) if len(data) <= FULL_VIEW_ROWS else None,
             "columns": list(data.columns), "transport_mode": dataset_mode(data),
             "missing_predictors": missing, "source_notes": source_notes,
             "warnings": list(SOURCE_WARNINGS)}
 
+
+FULL_VIEW_ROWS = 5000
 
 SOURCE_WARNINGS = (
     "Passenger Volume and Vehicle Frequency must be recorded in windows ending no later than the prediction time; full future-hour totals would leak future information.",

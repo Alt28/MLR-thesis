@@ -287,3 +287,67 @@ body {color:var(--text);font-weight:450}
 .setup-steps {list-style:none;margin:16px 0 6px;padding:0;display:flex;flex-direction:column;gap:10px;font-size:12px;color:var(--muted);line-height:1.7}
 .setup-steps li {display:flex;gap:8px;align-items:flex-start}
 .setup-steps svg {margin-top:3px;color:#a2d7bc;flex:none}
+
+/* Required variables: always visible, one tile per predictor */
+.lab-app .required-variables {margin-top:18px;padding-top:16px;border-top:1px solid var(--border)}
+.lab-app .required-head {display:flex;align-items:center;gap:9px;margin-bottom:12px}
+.lab-app .required-head h3 {font-size:12.5px;font-weight:600;color:var(--text);margin:0}
+.lab-app .required-head-icon {width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:var(--teal-soft);color:var(--teal);border:1px solid #385c4a}
+.lab-app .required-count {margin-left:auto;font-size:11px;color:var(--muted);padding:2px 9px;border:1px solid var(--border);border-radius:999px}
+.lab-app .required-variables .required-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.lab-app .required-item {display:flex;align-items:flex-start;gap:10px;padding:10px 11px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised);transition:border-color .15s ease,transform .15s ease}
+.lab-app .required-item:hover {border-color:#385c4a;transform:translateY(-1px)}
+.lab-app .required-icon {flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--teal-soft);color:var(--teal)}
+.lab-app .required-item.kind-category .required-icon {background:rgba(122,162,247,.12);color:#8fb0f5}
+.lab-app .required-item dt {font-size:12px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.lab-app .required-item dd {margin:3px 0 0;font-size:11.5px;line-height:1.45;color:var(--muted)}
+.lab-app .required-kind {font-size:10px;font-weight:600;letter-spacing:.02em;padding:1px 7px;border-radius:999px;color:var(--teal);background:var(--teal-soft)}
+.lab-app .kind-category .required-kind {color:#8fb0f5;background:rgba(122,162,247,.12)}
+.lab-app .required-target {display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;border:1px solid #385c4a;background:rgba(58,92,74,.18);color:var(--teal)}
+.lab-app .required-target.prediction {border-color:rgba(122,162,247,.35);background:rgba(122,162,247,.08);color:#8fb0f5}
+.lab-app .required-target svg {flex:none;margin-top:2px}
+.lab-app .required-target p {font-size:12px;line-height:1.65;margin:0;color:var(--muted)}
+.lab-app .required-target strong {color:var(--text)}
+@media (max-width:560px) {.lab-app .required-variables .required-grid {grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce) {.lab-app .required-item {transition:none}.lab-app .required-item:hover {transform:none}}
+
+/* Setup card keeps its own height; required variables collapse into a dropdown once a dataset is uploaded */
+.workflow-grid>.workflow-setup {align-self:start}
+.lab-app .required-title {font-size:12.5px;font-weight:600;color:var(--text);margin:0 0 12px}
+.lab-app details.required-variables .disclosure-body {padding-top:4px}
+.lab-app .required-item {display:block}
+.lab-app p.required-target {display:block;font-size:12px;line-height:1.65;color:var(--muted)}
+
+/* Colored variable tiles: soft tint + accent edge per variable; text keeps full contrast */
+.lab-app .required-item {--tile:94,196,160;position:relative;overflow:hidden;padding:10px 12px 10px 15px;border:1px solid rgba(var(--tile),.32);background:linear-gradient(135deg,rgba(var(--tile),.16),rgba(var(--tile),.05) 70%)}
+.lab-app .required-item::before {content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:rgb(var(--tile))}
+.lab-app .required-item:hover {border-color:rgba(var(--tile),.6)}
+.lab-app .required-item dt {color:#f2f5f9}
+.lab-app .required-item dd {color:#c3ccd8}
+.lab-app .required-item:nth-child(1) {--tile:94,196,160}
+.lab-app .required-item:nth-child(2) {--tile:86,182,214}
+.lab-app .required-item:nth-child(3) {--tile:143,176,245}
+.lab-app .required-item:nth-child(4) {--tile:186,154,240}
+.lab-app .required-item:nth-child(5) {--tile:232,168,108}
+.lab-app .required-item:nth-child(6) {--tile:226,132,160}
+.lab-app .required-item {display:flex;align-items:center;gap:11px}
+.lab-app .required-item .required-icon {flex:none;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:rgba(var(--tile),.2);color:rgb(var(--tile));border:1px solid rgba(var(--tile),.35)}
+
+/* Larger "Required variables" heading, open or collapsed */
+.lab-app details.required-variables>summary {font-size:15px;font-weight:600;padding:16px 0}
+.lab-app .required-title {font-size:15px}
+
+/* No colored edge on variable tiles */
+.lab-app .required-item::before {content:none}
+.lab-app .required-item {padding-left:12px}
+
+/* Prediction file at a glance: a quiet inline line, no box (existing colors only) */
+.lab-app .dataset-glance {display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 0;margin:10px 0 0;font-size:12.5px;color:var(--muted)}
+.lab-app .dataset-glance div {display:inline-flex;align-items:baseline;gap:5px}
+.lab-app .dataset-glance div+div::before {content:"·";margin:0 10px;color:var(--muted)}
+.lab-app .dataset-glance strong {font-size:13px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.lab-app .dataset-glance span {font-size:12.5px;color:var(--muted);text-transform:lowercase}
+
+/* Prediction result toolbar: selected observation left, run info right */
+.prediction-toolbar {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.prediction-meta {font-size:12px;color:var(--muted);padding:4px 11px;border:1px solid var(--border);border-radius:999px;white-space:nowrap}

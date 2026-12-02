@@ -7,31 +7,31 @@ import { Modal, format } from './Common'
 import { DataTable } from './DataTable'
 import { StationCondition } from './StationCondition'
 
-const titles = ['SOP 1: irregular observations (IQR control)', 'SOP 2: combined effects (interaction terms)', 'SOP 3: station condition (classification)']
+export const titles = ['SOP 1: irregular observations (IQR control)', 'SOP 2: combined effects (interaction terms)', 'SOP 3: station condition (classification)']
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : null
 const pText = (p: unknown) => { const v = num(p); return v === null ? '—' : v < 0.001 ? 'p < 0.001' : `p = ${v.toFixed(3)}` }
 
-type Line = {label: string; unit?: string; trad: unknown; enh: unknown; better?: 'lower' | 'higher'; digits?: number; percent?: boolean}
+export type Line = {label: string; unit?: string; trad: unknown; enh: unknown; better?: 'lower' | 'higher'; digits?: number; percent?: boolean}
 
 /** Two-column Traditional vs Enhanced table with a change column. */
-function Compare({left, right, lines}: {left: string; right: string; lines: Line[]}) {
+export function Compare({left, right, lines, change = true}: {left: string; right: string; lines: Line[]; change?: boolean}) {
   const cell = (v: unknown, digits = 3) => typeof v === 'string' ? v : num(v) === null ? '—' : (num(v) as number).toFixed(digits)
   return <div className="table-scroll"><table className="sop-compare-table">
-    <thead><tr><th>Measure</th><th>{left}</th><th className="enh">{right}</th><th>Change</th></tr></thead>
+    <thead><tr><th>Measure</th><th>{left}</th><th className="enh">{right}</th>{change && <th>Change</th>}</tr></thead>
     <tbody>{lines.map(line => {
       const a = num(line.trad), b = num(line.enh)
-      let change: ReactNode = '—'
+      let delta: ReactNode = '—'
       if (a !== null && b !== null && line.better) {
         const d = b - a
         const good = line.better === 'lower' ? d < 0 : d > 0
         const text = line.percent || line.label.startsWith('R²') || line.label.includes('kappa')
           ? `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(line.percent ? 1 : 3)}${line.percent ? ' pts' : ''}`
           : `${d >= 0 ? '+' : '−'}${Math.abs(d / a * 100).toFixed(1)}%`
-        change = Math.abs(d) < 1e-9 ? <span className="same">No change</span>
+        delta = Math.abs(d) < 1e-9 ? <span className="same">No change</span>
           : <span className={good ? 'better' : 'worse'}>{good && <Check size={13} aria-hidden="true"/>}{text}</span>
       }
       return <tr key={line.label}><th scope="row">{line.label}{line.unit && <small>{line.unit}</small>}</th>
-        <td>{cell(line.trad, line.digits)}</td><td className="enh">{cell(line.enh, line.digits)}</td><td className="change">{change}</td></tr>
+        <td>{cell(line.trad, line.digits)}</td><td className="enh">{cell(line.enh, line.digits)}</td>{change && <td className="change">{delta}</td>}</tr>
     })}</tbody>
   </table></div>
 }

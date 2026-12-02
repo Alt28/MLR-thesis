@@ -173,6 +173,13 @@ def test_complete_web_workflow(web, fixture_data):
     target_free = labeled.drop(columns=["Actual Waiting Time"]).to_csv(index=False).encode()
     forecast = web.post(base + "/predict", data={"transport_mode":"bus", "inputs_available":"true"}, files={"file": ("future.csv", target_free, "text/csv")})
     assert forecast.status_code == 200, forecast.text
+    summary = forecast.json()["sop_summary"]
+    assert summary["rows"] == len(labeled) and {p["predictor"] for p in summary["sop1"]} <= {"Passenger Volume", "Vehicle Frequency"}
+    waits = summary["sop1_waits"]
+    assert waits is not None and waits["capped_rows"] >= 0 and waits["mean_abs_change"] >= 0
+    assert "Traditional Without IQR Control Predicted Waiting Time" in forecast.json()["columns"]
+    assert summary["sop2"]["mean_abs_difference"] >= 0 and sum(summary["sop3"]["enhanced_counts"].values()) == len(labeled)
+    assert summary["sop3"]["same_condition_pct"] is None or 0 <= summary["sop3"]["same_condition_pct"] <= 100
     denied = web.post(base + "/predict", files={"file": ("future.csv", target_free)})
     assert denied.status_code == 400 and "prediction time" in denied.text
     wrong_mode = web.post(base + "/predict", data={"transport_mode": "train", "inputs_available": "true"},
@@ -309,3 +316,11 @@ def test_legacy_classification_requires_rerun_without_overwriting_saved_results(
     assert fresh['export_ready'] and not fresh['classification_stale']
     assert fresh['classification_rules']['category_mappings']
     assert Path(old_export).exists()
+
+
+def test_library_lists_purpose_per_page():
+    from backend.app.services.dataset_library import purpose
+    assert purpose({"filename": "NYC_BUS_PREDICTION_SET_100.csv"}) == "prediction"
+    assert purpose({"filename": "TRAIN_NYC_HEADWAY_WAITS_TRAINING_2000.csv"}) == "training"
+    assert purpose({"filename": "anything.csv", "purpose": "prediction"}) == "prediction"
+    assert purpose({"filename": "AC_SOURCE_REVIEW.csv", "kind": "source_review"}) == "both"

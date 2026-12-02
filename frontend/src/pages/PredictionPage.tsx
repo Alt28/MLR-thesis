@@ -3,6 +3,7 @@ import { ArrowRight, Database, GitBranch, LoaderCircle, Play } from 'lucide-reac
 import type { Workspace } from '../hooks/useExperiment'
 import { DatasetInput } from '../components/DatasetInput'
 import { PredictionResults } from '../components/PredictionOnly'
+import { PredictionSOP } from '../components/PredictionSOP'
 import { LoadingBus } from '../components/LoadingBus'
 import type { PredictionDataset } from '../components/PredictionOnly'
 import { ComparisonEmpty, WorkflowHeading } from '../components/WorkflowUI'
@@ -109,8 +110,9 @@ export function PredictionPage({w, incoming, consumeIncoming}: {w: Workspace; in
       </section>
     </div>
     <section ref={resultPanel} className="panel workflow-results" aria-labelledby="prediction-results-title" aria-busy={predicting}>
-      <div className="workflow-card-heading"><span className="result-section-number">03</span><div><h2 id="prediction-results-title">Prediction comparison</h2><p>Two model estimates for each new observation, in minutes</p></div>{result && <span className="small-badge success">{result.rows.length.toLocaleString()} rows</span>}</div>
+      <div className="workflow-card-heading"><span className="result-section-number">03</span><div><h2 id="prediction-results-title">Prediction results</h2><p>Enhanced MLR waiting time and station condition for each new observation</p></div>{result && <span className="small-badge success">{result.rows.length.toLocaleString()} rows</span>}</div>
       {predicting ? <div className="analysis-loading" role="status"><LoadingBus/><h3>Generating both predictions</h3><p>Your trained models are processing the uploaded observations. Results appear here when ready.</p></div> : (checking || loadingModel) && !result ? <div className="analysis-loading" role="status"><LoadingBus/><h3>{checking ? 'Reading your dataset' : 'Loading the trained models'}</h3><p>{checking ? 'Checking the six predictors in the uploaded file.' : 'Preparing the saved Traditional and Enhanced MLR models.'}</p></div> : result && model && !rejected ? <PredictionResults key={`${result.experiment_id}:${result.model_revision}`} s={model} result={result}/> : <ComparisonEmpty stage="prediction"/>}
     </section>
+    {result?.sop_summary && model && !rejected && !predicting && <PredictionSOP key={`sop:${result.experiment_id}:${result.model_revision}`} s={model} summary={result.sop_summary} rows={result.rows}/>}
   </>
 }

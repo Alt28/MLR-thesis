@@ -34,6 +34,8 @@ DEFAULT_RETAIN_REASON = ("Retained by default: the value comes from the recorded
                          "exclusion was recorded; an IQR flag alone is not treated as a data error.")
 
 
+WITHOUT_IQR = "Traditional Without IQR Control Predicted Waiting Time"
+
 class ExperimentStore:
     def __init__(self, root):
         self.root = Path(root)
@@ -271,6 +273,58 @@ class ExperimentStore:
         if record_id not in p.original.index: raise HTTPException(404, "Record not found.")
         return {"original": records(p.original.loc[[record_id]])[0], "decision": s["decisions"].get(record_id), "flagged": record_id in set(p.flags[ROW_ID])}
 
+    @staticmethod
+    def _prediction_sop_summary(s, data, predictions, classified):
+        """Traditional vs Enhanced, by problem, for new observations (no actual waits, so no accuracy)."""
+        n = len(data)
+        bounds = getattr(s["result"].models, "clip_bounds", None) or {}
+        sop1 = []
+        for col, (low, high) in bounds.items():
+            if col not in data:
+                continue
+            values = pd.to_numeric(data[col], errors="coerce")
+            above, below = int((values > high).sum()), int((values < low).sum())
+            sop1.append({"predictor": col, "lower": float(low), "upper": float(high),
+                         "above": above, "below": below, "max_value": float(values.max()) if n else None})
+        trad = predictions["Baseline Predicted Waiting Time"].astype(float)
+        enh = predictions["Enhanced Predicted Waiting Time"].astype(float)
+        waits = None
+        if WITHOUT_IQR in predictions:
+            # SOP 1: Traditional MLR fitted on the original training data with inputs as entered (Arm A)
+            # against Traditional MLR fitted on IQR-controlled data with capped inputs (Arm B).
+            a = predictions[WITHOUT_IQR].astype(float)
+            mask = pd.Series(False, index=data.index)
+            for col, (low, high) in bounds.items():
+                if col in data:
+                    values = pd.to_numeric(data[col], errors="coerce")
+                    mask |= (values > high) | (values < low)
+            change = (trad - a).abs()
+            waits = {"without_mean": float(a.mean()), "with_mean": float(trad.mean()),
+                     "without_min": float(a.min()), "with_min": float(trad.min()),
+                     "without_max": float(a.max()), "with_max": float(trad.max()),
+                     "capped_rows": int(mask.sum()),
+                     "without_capped_mean": float(a[mask].mean()) if mask.any() else None,
+                     "with_capped_mean": float(trad[mask].mean()) if mask.any() else None,
+                     "mean_abs_change": float(change.mean()), "max_abs_change": float(change.max())}
+        diff = (enh - trad).abs()
+        sop2 = {"traditional_mean": float(trad.mean()), "enhanced_mean": float(enh.mean()),
+                "traditional_min": float(trad.min()), "enhanced_min": float(enh.min()),
+                "traditional_max": float(trad.max()), "enhanced_max": float(enh.max()),
+                "mean_abs_difference": float(diff.mean()), "max_abs_difference": float(diff.max()),
+                "share_over_one_minute": float((diff > 1).mean() * 100)}
+        sop3 = {"enhanced_counts": {}, "traditional_counts": {}, "same_condition_pct": None}
+        label = "Overall Station Classification"
+        if label in classified:
+            enh_label = classified[label].astype(str)
+            sop3["enhanced_counts"] = {str(k): int(v) for k, v in enh_label.value_counts().items()}
+            try:
+                trad_label = s["result"].classifier.classify(data, trad)[label].astype(str)
+                sop3["traditional_counts"] = {str(k): int(v) for k, v in trad_label.value_counts().items()}
+                sop3["same_condition_pct"] = float((trad_label == enh_label).mean() * 100)
+            except Exception:  # the comparison is informative only; never block the predictions
+                pass
+        return {"rows": n, "sop1": sop1, "sop1_waits": waits, "sop2": sop2, "sop3": sop3}
+
     def predict(self, sid, name, content, revision=None, transport_mode="unknown", inputs_available=False):
         with self.lock:
             s = self.get(sid)
@@ -293,6 +347,9 @@ class ExperimentStore:
             if "Transport Mode" not in data:
                 data["Transport Mode"] = mode.title()
             predictions = s["result"].models.predict(data, strict_categories=True)
+            original = (getattr(s["result"], "study", None) or {}).get("original_model")
+            if original is not None:  # Arm A: no IQR control, inputs used as entered
+                predictions.insert(0, WITHOUT_IQR, original.predict(data)["Baseline Predicted Waiting Time"])
             classified = s["result"].classifier.classify(
                 data, predictions["Enhanced Predicted Waiting Time"])
             originals = data.copy()
@@ -304,7 +361,9 @@ class ExperimentStore:
             output = pd.concat([originals, predictions, classified], axis=1)
             station_summary, station_aggregation = aggregate_station_scores(
                 output, s["prepared"].config.station_thresholds)
+            sop_summary = self._prediction_sop_summary(s, data, predictions, classified)
             return {
+                "sop_summary": sop_summary,
                 "columns": list(output.columns), "rows": records(output),
                 "station_summary": records(station_summary),
                 "station_aggregation": station_aggregation,

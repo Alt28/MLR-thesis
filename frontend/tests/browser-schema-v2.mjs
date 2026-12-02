@@ -64,7 +64,7 @@ try {
   await writeFile(path.join(libraryPath,'QA_TRAIN_SOURCE.csv'),csv(rows.map(row=>row.map((v,i)=>i===7?'':i===8?'Train':v))))
   await writeFile(path.join(libraryPath,'library.json'),JSON.stringify([
     {id:'qa-bus',title:'QA Bus source review',filename:'QA_BUS_SOURCE.csv',mode:'Bus',records:120,recordLabel:'artificial test rows',kind:'source_review'},
-    {id:'qa-train',title:'QA Train predictors',filename:'QA_TRAIN_SOURCE.csv',mode:'Train',records:120,recordLabel:'artificial test rows',kind:'collected'},
+    {id:'qa-train',title:'QA Train predictors',filename:'QA_TRAIN_SOURCE.csv',mode:'Train',records:120,recordLabel:'artificial test rows',kind:'collected',purpose:'prediction'},
   ]))
   await page.goto(url)
   await page.getByRole('heading',{name:'Model training',exact:true}).waitFor()
@@ -149,11 +149,18 @@ try {
   await page.getByLabel('Confirm prediction input availability').check()
   await until(()=>action().isEnabled(),'compatible model selected')
   await action().click()
-  await page.getByRole('table',{name:'Prediction-only results'}).waitFor()
+  await page.locator('.prediction-output').waitFor()
   assert.equal(JSON.stringify((await state()).metrics),before)
-  assert.equal(await current().locator('.accuracy-summary').count(),0)
+  // The only accuracy shown is the saved model's training-test RMSE, labelled as such; nothing is computed for blank targets.
+  assert.match(await current().locator('.accuracy-summary').innerText(),/recorded test observations[\s\S]*no recorded waits/)
+  await current().getByRole('button',{name:'View Predictions'}).click()
+  await page.getByRole('table',{name:'Prediction-only results'}).waitFor()
+  await page.getByRole('button',{name:/^Select /}).first().click()
+  await current().getByRole('button',{name:'View Details'}).click()
+  await page.getByRole('heading',{name:'Why this condition?'}).waitFor()
+  await page.keyboard.press('Escape')
   const downloadEvent=page.waitForEvent('download')
-  await page.getByRole('button',{name:'Download all prediction results'}).click()
+  await page.getByRole('button',{name:'Download Results'}).click()
   const predictionCsv=await readFile(await (await downloadEvent).path(),'utf8')
   assert.match(predictionCsv,/Vehicle Frequency/)
   assert.ok(!predictionCsv.includes('Observed Vehicle Frequency'))
@@ -166,7 +173,7 @@ try {
   await current().locator('.dataset-file-card').getByText(path.basename(training),{exact:true}).waitFor()
   assert.equal(JSON.stringify((await state()).metrics),before)
   await navigate('Test & Predict')
-  await current().getByRole('table',{name:'Prediction-only results'}).waitFor()
+  await current().locator('.prediction-output').waitFor()
   await current().locator('.dataset-file-card').getByText(path.basename(blank),{exact:true}).waitFor()
   // A labeled upload on Prediction never silently trains or overwrites a model.
   const experimentCount=(await (await page.request.get(url+'/api/experiments')).json()).length
@@ -176,7 +183,7 @@ try {
   assert.equal(JSON.stringify((await state()).metrics),before)
   await current().getByRole('button',{name:'Use the previous valid dataset'}).click()
   await action().click()
-  await current().getByRole('table',{name:'Prediction-only results'}).waitFor()
+  await current().locator('.prediction-output').waitFor()
 
   await page.setViewportSize({width:390,height:844})
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile page fits viewport')
@@ -198,7 +205,7 @@ try {
   assert.ok(await action().isDisabled())
   await page.reload()
   await page.getByRole('heading',{name:'Test & predict',exact:true}).waitFor()
-  assert.equal(await current().getByRole('table',{name:'Prediction-only results'}).count(),0)
+  assert.equal(await current().locator('.prediction-output').count(),0)
   await navigate('Training')
   await page.getByRole('button',{name:'View Details',exact:true}).waitFor()
   assert.equal((await state()).id,saved.id)
