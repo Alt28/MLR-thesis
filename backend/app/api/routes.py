@@ -33,6 +33,15 @@ def experiments(request: Request):
     return request.app.state.store.list()
 
 
+@router.post("/experiments/match")
+def match_runs(payload: dict, request: Request):
+    values = payload.get("values") or {}
+    if not isinstance(values, dict) or not all(isinstance(v, list) for v in values.values()):
+        raise HTTPException(422, "values must map each categorical predictor to a list of values.")
+    mode = payload.get("transport_mode", "unknown")
+    return request.app.state.store.match({k: v[:5000] for k, v in values.items()}, mode if mode in ("bus", "train") else "unknown")
+
+
 @router.post("/datasets/inspect")
 async def inspect_dataset(file: UploadFile = File(...)):
     content = await file.read(MAX_UPLOAD_BYTES + 1)

@@ -174,6 +174,13 @@ def test_complete_web_workflow(web, fixture_data):
     forecast = web.post(base + "/predict", data={"transport_mode":"bus", "inputs_available":"true"}, files={"file": ("future.csv", target_free, "text/csv")})
     assert forecast.status_code == 200, forecast.text
     summary = forecast.json()["sop_summary"]
+    # The run reports which uploaded categories it has never seen, so the page can pick a covering run.
+    stations = sorted(labeled["Station / Stop"].astype(str).unique().tolist())
+    matched = web.post("/api/experiments/match", json={"values": {"Station / Stop": stations + ["NEVER TRAINED"]}, "transport_mode": "bus"}).json()
+    mine = next(m for m in matched if m["id"] == s["id"])
+    assert mine["missing"].get("Station / Stop") == ["NEVER TRAINED"] and mine["missing_count"] == 1
+    covered = web.post("/api/experiments/match", json={"values": {"Station / Stop": stations}, "transport_mode": "bus"}).json()
+    assert next(m for m in covered if m["id"] == s["id"])["missing_count"] == 0
     assert summary["rows"] == len(labeled) and {p["predictor"] for p in summary["sop1"]} <= {"Passenger Volume", "Vehicle Frequency"}
     waits = summary["sop1_waits"]
     assert waits is not None and waits["capped_rows"] >= 0 and waits["mean_abs_change"] >= 0

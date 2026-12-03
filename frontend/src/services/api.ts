@@ -35,12 +35,15 @@ export async function downloadFile(path: string, filename: string): Promise<void
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+export interface RunMatch {id: string; missing_count: number; missing: Record<string, string[]>}
+
 export const api = {
   file: asset,
   list: () => request<ExperimentListItem[]>('/experiments'),
   get: (id: string) => request<Experiment>(`/experiments/${id}`),
   cloudImport: (provider: 'google' | 'onedrive', url: string) => request<Experiment>('/cloud-import', json('POST', {provider, url})),
   library: () => request<LibraryDataset[]>('/datasets/library'),
+  match: (values: Record<string, string[]>, transport_mode: string) => request<RunMatch[]>('/experiments/match', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({values, transport_mode})}),
   libraryFile: async (item: LibraryDataset): Promise<File> => {
     const content = await asset(`/api/datasets/library/${encodeURIComponent(item.id)}`)
     if (content.type.includes('text/html') || !content.size || content.size > 25 * 1024 * 1024) throw new Error('This library file could not be read. Try another dataset or upload a local file.')

@@ -36,6 +36,12 @@ DEFAULT_RETAIN_REASON = ("Retained by default: the value comes from the recorded
 
 WITHOUT_IQR = "Traditional Without IQR Control Predicted Waiting Time"
 
+
+def category_lists(result):
+    features = getattr(result.models, "features", None)
+    categories = getattr(features, "categories", {}) or {}
+    return {col: [str(v) for v in values] for col, values in categories.items()}
+
 class ExperimentStore:
     def __init__(self, root):
         self.root = Path(root)
@@ -58,6 +64,11 @@ class ExperimentStore:
         folder = self.directory(session["id"])
         modes, _ = transport_labels(session["prepared"].original, session["prepared"].config)
         session["transport_mode"] = next(iter(set(modes))) if len(set(modes)) == 1 else "unknown"
+        if session.get("result") is not None:
+            # Known categories let the Prediction page pick a run that covers every station in a new file.
+            session["known_categories"] = category_lists(session["result"])
+        else:
+            session.pop("known_categories", None)
         serializable = {k: v for k, v in session.items() if k not in ("prepared", "partials", "result", "folder", "_cache")}
         temporary = folder / "metadata.tmp"
         temporary.write_text(json.dumps(serializable, indent=2, allow_nan=False), encoding="utf-8")
@@ -121,6 +132,46 @@ class ExperimentStore:
                           "compatible": metadata.get("config", {}).get("schema_version") == SCHEMA_VERSION,
                           "transport_mode": metadata.get("transport_mode", "unknown")})
         return sorted(items, key=lambda s: s["created"], reverse=True)
+
+    def known_categories(self, sid):
+        """Categories each completed run was trained on; cached in metadata.json so runs are not reloaded."""
+        folder = self.directory(sid)
+        path = folder / "metadata.json"
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        if "known_categories" in meta:
+            return meta["known_categories"]
+        result = None
+        if sid in self.sessions:
+            result = self.sessions[sid].get("result")
+        elif (folder / "state.joblib").exists():
+            state = joblib.load(folder / "state.joblib")
+            if state.get("revision") == meta.get("revision"):
+                result = state.get("result")
+        if result is None:
+            return None
+        meta["known_categories"] = category_lists(result)
+        temporary = folder / "metadata.tmp"
+        temporary.write_text(json.dumps(meta, indent=2, allow_nan=False), encoding="utf-8")
+        temporary.replace(path)
+        return meta["known_categories"]
+
+    def match(self, values, transport_mode="unknown"):
+        """For each completed run of this mode, the uploaded categories it has never seen (empty = fully covered)."""
+        output = []
+        for item in self.list():
+            if not item["compatible"] or item["status"] != "complete":
+                continue
+            if transport_mode in ("bus", "train") and item["transport_mode"] != transport_mode:
+                continue
+            known = self.known_categories(item["id"])
+            if known is None:
+                continue
+            missing = {col: sorted({str(v) for v in vals} - set(known.get(col, [])))
+                       for col, vals in values.items() if col in known}
+            missing = {col: vals for col, vals in missing.items() if vals}
+            output.append({"id": item["id"], "missing_count": sum(len(v) for v in missing.values()),
+                           "missing": {col: vals[:10] for col, vals in missing.items()}})
+        return output
 
     def check(self, s, revision):
         if s["status"] == "running": raise HTTPException(409, "Wait for the current training job to finish.")
