@@ -13,7 +13,7 @@ from itertools import combinations
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import KFold
-from .config import PREDICTORS, TARGET
+from .config import CATEGORICAL, CATEGORY_VALUES, PREDICTORS, TARGET
 from .mlr_model import MLRModels
 
 EXCLUDED = "Station / Stop"
@@ -68,6 +68,43 @@ def screen_interactions(training, config):
     pairwise = [selected["pairwise"]] if "pairwise" in selected else []
     three_way = [selected["three-way"]] if "three-way" in selected else []
     return table[SCREEN_COLUMNS], pairwise, three_way
+
+
+def correlation_evidence(training, terms):
+    """Pearson correlations that show why the interaction terms are needed (training rows only).
+
+    Returns (matrix, groups). The matrix pairs Passenger Volume, Vehicle Frequency and the actual wait. The groups table repeats the volume-wait and frequency-wait relationship inside each level of the
+    factors used by the selected terms: if a relationship changes from one group to another, the effect of one
+    predictor depends on the other, which is what an interaction term models.
+    """
+    pv, vf = "Passenger Volume", "Vehicle Frequency"
+    data = training[[pv, vf, TARGET]].astype(float)
+    matrix = data.corr().round(4)
+    matrix.insert(0, "Variable", matrix.index)
+    matrix = matrix.reset_index(drop=True)
+
+    def describe(split, label, rows):
+        part = data.loc[rows]
+        enough = len(part) >= 3 and part[pv].std() > 0 and part[vf].std() > 0 and part[TARGET].std() > 0
+        slope = float(np.polyfit(part[pv], part[TARGET], 1)[0]) * 100 if enough else np.nan
+        return {"Split by": split, "Group": label, "Observations": int(len(part)),
+                "r (Passenger Volume, wait)": part[pv].corr(part[TARGET]) if enough else np.nan,
+                "Wait change per 100 passengers (min)": slope,
+                "r (Vehicle Frequency, wait)": part[vf].corr(part[TARGET]) if enough else np.nan,
+                "r (Passenger Volume, Vehicle Frequency)": part[pv].corr(part[vf]) if enough else np.nan}
+
+    median = float(data[vf].median())
+    rows = [describe("All training rows", "All", data.index),
+            describe(f"{vf} (median {median:g})", f"Low (≤ {median:g})", data.index[data[vf] <= median]),
+            describe(f"{vf} (median {median:g})", f"High (> {median:g})", data.index[data[vf] > median])]
+    factors = [f for term in terms for f in term if f in CATEGORICAL and f != EXCLUDED]
+    for factor in dict.fromkeys(factors):
+        levels = [v for v in CATEGORY_VALUES.get(factor, ()) if (training[factor] == v).any()] or sorted(training[factor].dropna().unique())
+        rows += [describe(factor, str(level), training.index[training[factor] == level]) for level in levels]
+    groups = pd.DataFrame(rows)
+    numeric = groups.columns[3:]
+    groups[numeric] = groups[numeric].astype(float).round(4)
+    return matrix, groups
 
 
 def apply_screening(prepared, training):

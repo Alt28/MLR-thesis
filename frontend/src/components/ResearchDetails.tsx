@@ -20,6 +20,8 @@ const tables = [
   ['station_summary','Station-level summaries','Mean score across classifiable held-out observations per Station ID; unresolved observations are counted separately.'],
   ['coefficients','Model coefficients','Technical values showing how each variable contributes to the prediction, including the starting value (intercept).'],
   ['interaction_coefficients','Combined-factor coefficients','How combinations of variables contribute to the prediction.'],
+  ['interaction_correlation','Correlation matrix','Pearson correlation of Passenger Volume, Vehicle Frequency and the actual wait on the IQR-controlled training rows.'],
+  ['interaction_correlation_groups','Correlations inside each group','The volume-wait and frequency-wait correlations within low/high frequency and each level of the factors in the selected interaction terms.'],
   ['interaction_screening','All interaction combinations tested','Every pairwise and three-way combination scored by cross-validation on the training data; the best of each order is selected.'],
   ['selected_interactions','Combined factors (interaction terms)','The combinations used by the enhanced model, including those added for hierarchy.'],
   ['capped','IQR-capped values','Training values outside the IQR fences and the fence value they were capped to.'],

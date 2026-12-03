@@ -4,6 +4,7 @@ import type { Cell, Experiment, PredictionSOPSummary, Row } from '../types'
 import { LABELS } from '../types'
 import { Modal } from './Common'
 import { DataTable } from './DataTable'
+import { CorrelationEvidence } from './CorrelationEvidence'
 import { Compare, titles } from './SOPSolutions'
 import { StationCondition } from './StationCondition'
 
@@ -35,12 +36,14 @@ export function PredictionSOP({s, summary, rows: records}: {s: Experiment; summa
   const shown = LABELS.filter(label => enhCounts[label] || tradCounts[label])
 
   // Evidence is built from this file's rows and the saved training run; nothing is refitted in the browser.
-  const capped = useMemo(() => records.flatMap(row => sop1.flatMap(p => {
-    const v = numeric(row[p.predictor])
-    if (v === null || (v <= p.upper && v >= p.lower)) return []
-    return [[shortId(row['Record ID']), text(row['Station / Stop']), p.predictor, v.toLocaleString(), fence(Math.min(Math.max(v, p.lower), p.upper)),
-      fix(numeric(row[RAW])), fix(numeric(row[TRAD]))]]
-  })), [records, sop1])
+  const capped = useMemo(() => records.flatMap(row => {
+    const changes = sop1.flatMap(p => {
+      const v = numeric(row[p.predictor])
+      return v === null || (v <= p.upper && v >= p.lower) ? [] : [`${p.predictor}: ${v.toLocaleString()} → ${fence(Math.min(Math.max(v, p.lower), p.upper))}`]
+    })
+    return changes.length ? [[shortId(row['Record ID']), text(row['Station / Stop']), <>{changes.map(c => <div key={c}>{c}</div>)}</>,
+      fix(numeric(row[RAW])), fix(numeric(row[TRAD]))]] : []
+  }), [records, sop1])
   const differences = useMemo(() => records.map(row => ({row, t: numeric(row[TRAD]), e: numeric(row[ENH])}))
     .filter(x => x.t !== null && x.e !== null)
     .sort((a, b) => Math.abs((b.e as number) - (b.t as number)) - Math.abs((a.e as number) - (a.t as number))), [records])
@@ -58,7 +61,7 @@ export function PredictionSOP({s, summary, rows: records}: {s: Experiment; summa
       <article className="panel sop-compare">
         <div className="sop-compare-head"><span className="sop-number">1</span><div><h3>{titles[0]}</h3>
           <p><strong>Problem:</strong> an extreme input can push a prediction far off. <strong>Enhancement:</strong> Passenger Volume and Vehicle Frequency outside the training IQR fences are capped at the fence before predicting.</p></div></div>
-        <Compare left="Traditional · without IQR control (Arm A)" right="Enhanced · with IQR control (Arm B)" change={false} lines={[
+        <Compare left="Traditional MLR · without IQR control" right="Traditional MLR · with IQR control" change={false} lines={[
           ...(waits ? [
             {label: 'Average predicted wait', unit: `minutes · all ${rows.toLocaleString()} observations`, trad: fix(waits.without_mean), enh: fix(waits.with_mean)},
             ...(waits.capped_rows ? [{label: 'Average predicted wait, capped rows', unit: `minutes · ${waits.capped_rows.toLocaleString()} observations with an extreme input`, trad: fix(waits.without_capped_mean), enh: fix(waits.with_capped_mean)}] : []),
@@ -67,10 +70,10 @@ export function PredictionSOP({s, summary, rows: records}: {s: Experiment; summa
           ] : []),
           ...sop1.map(p => ({label: `${p.predictor} above the fence`, unit: `upper fence ${fence(p.upper)}`, trad: `${p.above.toLocaleString()} used as entered`, enh: `${p.above.toLocaleString()} capped at ${fence(p.upper)}`})),
         ]}/>
-        <p className="sop-facts">Both use Traditional MLR · Arm A is fitted on the original training data, Arm B on the IQR-controlled data · fences {sop1.map(p => p.lower > 0 ? `${p.predictor} ${fence(p.lower)} to ${fence(p.upper)}` : `${p.predictor} up to ${fence(p.upper)}`).join(' · ')}</p>
+        <p className="sop-facts">Both columns are the Traditional MLR (no interaction terms), so only the IQR control differs · without IQR: fitted on the original training data, inputs used as entered · with IQR: fitted on the IQR-controlled data, inputs capped · the with-IQR wait is the same Traditional MLR wait compared in SOP 2</p>
         <p className="sop-verdict">{outside ? <Check size={16} aria-hidden="true"/> : <Info size={16} aria-hidden="true"/>}<span>{outside
-          ? <><b>{outside.toLocaleString()}</b> input value{outside === 1 ? ' was' : 's were'} outside the training fences and capped{waits ? <>; IQR control changed the predicted wait by <b>{fix(waits.mean_abs_change)} min</b> on average (up to {fix(waits.max_abs_change)} min)</> : ''}.</>
-          : <>All inputs are inside the training fences, so no value needed capping{waits ? <>; the predicted wait still differs by {fix(waits.mean_abs_change)} min on average because Arm B was fitted on IQR-controlled training data</> : ''}.</>}</span></p>
+          ? <><b>{outside.toLocaleString()}</b> input value{outside === 1 ? '' : 's'}{waits?.capped_rows ? ` in ${waits.capped_rows.toLocaleString()} observation${waits.capped_rows === 1 ? '' : 's'}` : ''} {outside === 1 ? 'was' : 'were'} outside the training fences and capped{waits ? <>. Across all {rows.toLocaleString()} observations, the two predictions differ by <b>{fix(waits.mean_abs_change)} min</b> on average (up to {fix(waits.max_abs_change)} min)</> : ''}.</>
+          : <>All inputs are inside the training fences, so no value needed capping{waits ? <>; the predicted wait still differs by {fix(waits.mean_abs_change)} min on average because the with-IQR model was fitted on IQR-controlled training data</> : ''}.</>}</span></p>
         <button className="text-button sop-more" onClick={() => setOpen(0)}>View SOP 1 evidence<ArrowRight size={15}/></button>
       </article>
 
@@ -93,29 +96,31 @@ export function PredictionSOP({s, summary, rows: records}: {s: Experiment; summa
         <Compare left="Traditional MLR output" right="Enhanced MLR output" change={false} lines={[
           {label: 'Output', trad: 'Minutes only', enh: 'Minutes + station condition'},
           ...shown.map(label => ({label, unit: 'observations', trad: (tradCounts[label] || 0).toLocaleString(), enh: (enhCounts[label] || 0).toLocaleString()})),
-          {label: 'Same condition from both predictions', unit: '% of observations', trad: '—', enh: sop3.same_condition_pct === null ? '—' : `${fix(sop3.same_condition_pct, 1)}%`},
         ]}/>
         <p className="sop-facts">Traditional MLR reports minutes only; its column shows the condition its prediction would get, for comparison</p>
-        <p className="sop-verdict"><Check size={16} aria-hidden="true"/><span>Every observation gets a station condition: {shown.map(label => `${label} ${(enhCounts[label] || 0).toLocaleString()}`).join(' · ')}.</span></p>
+        <p className="sop-verdict"><Check size={16} aria-hidden="true"/><span>Every observation gets a station condition: {shown.map(label => `${label} ${(enhCounts[label] || 0).toLocaleString()}`).join(' · ')}.{sop3.same_condition_pct !== null && <> The Traditional prediction would give the same condition for <b>{fix(sop3.same_condition_pct, 1)}%</b> of them.</>}</span></p>
         <button className="text-button sop-more" onClick={() => setOpen(2)}>View SOP 3 evidence<ArrowRight size={15}/></button>
       </article>
     </div>
 
     {open !== null && <Modal title={titles[open]} close={() => {setOpen(null); setPicked(null)}} className="wide-modal sop-evidence"><div className="modal-body">
       {open === 0 && <>
-        <p>Fences are learned from the training data only: lower = Q1 − {s.config.iqr_multiplier} × IQR, upper = Q3 + {s.config.iqr_multiplier} × IQR, with IQR = Q3 − Q1. Passenger Volume and Vehicle Frequency of each new observation are capped at the nearest fence before the IQR-controlled models predict; the Traditional model without IQR control (Arm A) uses them as entered.</p>
+        <p>Fences are learned from the training data only: lower = Q1 − {s.config.iqr_multiplier} × IQR, upper = Q3 + {s.config.iqr_multiplier} × IQR, with IQR = Q3 − Q1. Passenger Volume and Vehicle Frequency of each new observation are capped at the nearest fence before the IQR-controlled models predict; the Traditional MLR without IQR control uses them as entered.</p>
         <h3>IQR fences (training data)</h3>
         <DataTable s={s} name="bounds"/>
+        <p className="section-caption">A negative lower fence means no count can fall below it (passengers and vehicles cannot be negative), so only the upper fence is used. The Actual Waiting Time fence applies to training rows only; new observations have no recorded wait.</p>
         <h3>Inputs capped in this file (entered → used)</h3>
         {capped.length ? <>
-          <Plain label="Capped prediction inputs" heads={['Record ID', 'Station / Stop', 'Predictor', 'Entered', 'Used', 'Wait without IQR (min)', 'Wait with IQR (min)']} rows={capped.slice(0, LIMIT)}/>
-          {capped.length > LIMIT && <p className="section-caption">First {LIMIT} of {capped.length.toLocaleString()} capped values.</p>}
+          <Plain label="Capped prediction inputs" heads={['Record ID', 'Station / Stop', 'Capped input (entered → used)', 'Traditional without IQR (min)', 'Traditional with IQR (min)']} rows={capped.slice(0, LIMIT)}/>
+          {capped.length > LIMIT && <p className="section-caption">First {LIMIT} of {capped.length.toLocaleString()} observations with a capped input.</p>}
+          <p className="section-caption">The two waits come from different fits (original vs IQR-controlled training data), so they can differ in either direction, and they also differ slightly for observations that needed no capping.</p>
         </> : <p>No input in this file was outside the training fences.</p>}
       </>}
       {open === 1 && <>
         <h3>Selected interaction terms</h3>
         {terms.length ? <ul className="sop-terms">{terms.map(term => <li key={term}>{term}</li>)}</ul> : <p>No interactions selected.</p>}
         <p className="section-caption">All six predictors stay as main effects in both models. The Enhanced MLR also has the interaction terms, so the difference between the two predictions shows where the combined effects change the estimate.</p>
+        <CorrelationEvidence s={s}/>
         <h3>Largest differences between the two predictions</h3>
         <Plain label="Largest prediction differences" heads={['Record ID', 'Observation', 'Passenger Volume', 'Vehicle Frequency', 'Traditional (min)', 'Enhanced (min)', 'Difference']}
           rows={differences.slice(0, 20).map(({row, t, e}) => [shortId(row['Record ID']), where(row), text(row['Passenger Volume']), text(row['Vehicle Frequency']),

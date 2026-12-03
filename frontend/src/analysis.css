@@ -963,3 +963,17 @@
 .prediction-details .condition-explanation {margin-top:16px}
 
 .prediction-condition-top {padding-bottom:22px;margin-bottom:22px;border-bottom:1px solid var(--border)}
+
+/* SOP 2 correlation evidence */
+.correlation-evidence {margin:18px 0}
+.correlation-matrix {border-collapse:separate;border-spacing:3px;font-size:.875rem}
+.correlation-matrix th {font-weight:600;color:var(--muted);text-align:left;padding:6px 10px;white-space:nowrap}
+.correlation-matrix thead th {text-align:center}
+.correlation-matrix td {min-width:110px;text-align:center;padding:12px 10px;border-radius:8px;color:var(--text);font-variant-numeric:tabular-nums;border:1px solid var(--border)}
+.correlation-matrix td.diagonal {color:var(--subtle);background:var(--surface-raised)}
+.correlation-legend {display:flex;align-items:center;gap:6px;margin:6px 0 18px;font-size:.75rem;color:var(--muted)}
+.correlation-legend .swatch {display:inline-block;width:12px;height:12px;border-radius:3px;margin-left:8px}
+.correlation-legend .swatch.neg {background:rgba(96,165,250,.5)}
+.correlation-legend .swatch.pos {background:rgba(245,176,85,.5)}
+.correlation-reading {font-size:.875rem;line-height:1.7;padding-left:20px;margin:6px 0 10px}
+.correlation-reading li {margin-bottom:4px}

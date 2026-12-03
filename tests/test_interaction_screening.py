@@ -22,3 +22,21 @@ def test_screening_lists_all_combinations_and_selects_the_best_pair(fixture_data
     result = run_experiment(prepared)
     assert [tuple(t) for t in result.prepared.config.pairwise_interactions] == pairwise
     assert set(result.predictions.index) == set(prepared.test.index)   # the test rows were never used for selection
+
+
+def test_correlation_evidence_uses_training_rows_and_selected_factors(fixture_data):
+    from src.interaction_screening import correlation_evidence
+    data = fixture_data.copy()
+    rng = np.random.default_rng(1)
+    data["Passenger Volume"] = rng.uniform(10, 500, len(data))
+    data["Vehicle Frequency"] = rng.uniform(2, 30, len(data))
+    # Volume raises the wait only when service is infrequent: the correlation must differ between the two halves.
+    data["Actual Waiting Time"] = 5 + 0.01 * data["Passenger Volume"] * (data["Vehicle Frequency"] < 16) + rng.normal(0, .05, len(data))
+    prepared = prepare_experiment(data, declared_config(interaction_selection="manual", iqr_treatment="review"))
+    matrix, groups = correlation_evidence(prepared.training, [("Passenger Volume", "Vehicle Frequency", "Time of Day")])
+    assert list(matrix.Variable) == ["Passenger Volume", "Vehicle Frequency", "Actual Waiting Time"]
+    assert np.allclose(np.diag(matrix.iloc[:, 1:].to_numpy(float)), 1)
+    assert groups.Observations.iloc[0] == len(prepared.training)
+    low, high = groups.iloc[1], groups.iloc[2]
+    assert low["r (Passenger Volume, wait)"] > high["r (Passenger Volume, wait)"]
+    assert set(groups["Split by"]) >= {"Time of Day"}

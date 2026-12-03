@@ -6,6 +6,7 @@ import { api } from '../services/api'
 import { Modal, format } from './Common'
 import { DataTable } from './DataTable'
 import { StationCondition } from './StationCondition'
+import { CorrelationEvidence } from './CorrelationEvidence'
 
 export const titles = ['SOP 1: irregular observations (IQR control)', 'SOP 2: combined effects (interaction terms)', 'SOP 3: station condition (classification)']
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : null
@@ -99,7 +100,7 @@ export function SOPSolutions({s, busy}: {s: Experiment | null; busy: boolean; on
       <article className="panel sop-compare">
         <div className="sop-compare-head"><span className="sop-number">1</span><div><h3>{titles[0]}</h3>
           <p><strong>Problem:</strong> extreme values pull the OLS line. <strong>Enhancement:</strong> values outside the IQR fences (learned from training data) are capped at the fence; nothing is deleted.</p></div></div>
-        <Compare left="Traditional · without IQR control (Arm A)" right="Enhanced · with IQR control (Arm B)" lines={errorLines(A, B)}/>
+        <Compare left="Traditional MLR · without IQR control" right="Traditional MLR · with IQR control" lines={errorLines(A, B)}/>
         <p className="sop-facts">{s!.flagged.toLocaleString()} training observations capped · 0 removed · both use Traditional MLR · same test observations</p>
         {ab && <p className="sop-verdict"><Check size={16} aria-hidden="true"/>IQR control lowered the RMSE by <b>{ab.diff.toFixed(3)} min ({ab.pct.toFixed(1)}%)</b> · Wilcoxon {pText(sig('A vs B')?.['p-value'])}</p>}
         <button className="text-button sop-more" disabled={busy} onClick={() => setOpen(0)}>View SOP 1 evidence<ArrowRight size={15}/></button>
@@ -108,7 +109,7 @@ export function SOPSolutions({s, busy}: {s: Experiment | null; busy: boolean; on
       <article className="panel sop-compare">
         <div className="sop-compare-head"><span className="sop-number">2</span><div><h3>{titles[1]}</h3>
           <p><strong>Problem:</strong> additive MLR cannot show that one factor's effect depends on another. <strong>Enhancement:</strong> {s!.config.interaction_selection === 'manual' ? 'the researcher-selected interaction terms are added' : `every pairwise and three-way combination was tested on the training data (${fitted} fitted); the best of each was added`}: {terms.map(t => t.join(' × ')).join('; ')}.</p></div></div>
-        <Compare left="Traditional MLR (Arm B)" right="Enhanced MLR (Arm C)" lines={[...errorLines(B, C),
+        <Compare left="Traditional MLR" right="Enhanced MLR" lines={[...errorLines(B, C),
           {label: 'Cross-validation MSE', unit: '50 folds, training data', trad: cvMse?.['Baseline Mean'], enh: cvMse?.['Enhanced Mean'], better: 'lower'}]}/>
         <p className="sop-facts">Same IQR-controlled training data and same test observations · only the interaction terms differ</p>
         {bc && <p className="sop-verdict"><Check size={16} aria-hidden="true"/>The interaction terms lowered the RMSE by <b>{bc.diff.toFixed(3)} min ({bc.pct.toFixed(1)}%)</b> · Wilcoxon {pText(sig('B vs C')?.['p-value'])} · better in {format(cvMse?.['Folds Where Enhanced Is Better (%)'], 0)}% of folds ({pText(cvSig?.['p-value'])})</p>}
@@ -144,6 +145,7 @@ export function SOPSolutions({s, busy}: {s: Experiment | null; busy: boolean; on
         <h3>Selected interaction terms</h3>
         {terms.length ? <ul className="sop-terms">{terms.map(term => <li key={term.join('|')}>{term.join(' × ')}</li>)}</ul> : <p>No interactions selected.</p>}
         <p className="section-caption">All six predictors stay as main effects. The lower-order parts of a selected three-way term are added automatically (hierarchy principle), and numerical factors are centered at their training means.</p>
+        <CorrelationEvidence s={s}/>
         {s.config.interaction_selection !== 'manual' && <><h3>All combinations tested</h3>
           <p className="section-caption">Each candidate was added alone to the Traditional model and scored by 5-fold cross-validated MSE on the IQR-controlled training rows (lower is better). Combinations with Station / Stop are listed but not fitted because of its hundreds of categories.</p>
           <DataTable s={s} name="interaction_screening"/></>}

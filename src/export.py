@@ -13,6 +13,7 @@ from .config import ROW_ID
 from .visualization import save_figures
 from .irregularity_detection import review_bundle
 from .interaction_terms import interaction_specification
+from .interaction_screening import correlation_evidence
 
 VALIDATION_TABLES = ("vif", "heldout_significance", "cv_summary", "cv_significance", "cv_folds",
                      "classification_agreement", "classification_confusion", "classification_comparison")
@@ -73,6 +74,11 @@ def result_tables(result):
     screening = getattr(prepared, "interaction_screening", None)
     if isinstance(screening, pd.DataFrame):
         tables["interaction_screening"] = screening
+    try:
+        tables["interaction_correlation"], tables["interaction_correlation_groups"] = correlation_evidence(
+            result.training, [*prepared.config.pairwise_interactions, *prepared.config.higher_order_interactions])
+    except (KeyError, ValueError, TypeError):  # a dataset without both numerical predictors has no matrix to show
+        pass
     study = getattr(result, "study", {})
     if study:
         original_coefficients = study["original_model"].coefficients().copy()
