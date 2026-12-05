@@ -1,0 +1,9 @@
+{
+  "status": "recorded_declared",
+  "message": "Recorded data declared by the researcher. Source authenticity, matching observations, and suitability still require verification.",
+  "workbook_declares_prototype": false,
+  "workbook_notes": [],
+  "researcher_notes": {
+    "source_type": "recorded"
+  }
+}

@@ -7,13 +7,17 @@ from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from .config import STORAGE_ROOT, FRONTEND_DIST
 from .services.experiments import ExperimentStore
+from .services.seed_runs import restore_seed_runs
 from .api.routes import router
 
 
 def create_app(storage_root=None):
     @asynccontextmanager
     async def lifespan(app):
-        app.state.store = ExperimentStore(storage_root or STORAGE_ROOT)
+        root = storage_root or STORAGE_ROOT
+        if storage_root is None:
+            restore_seed_runs(root)
+        app.state.store = ExperimentStore(root)
         yield
         app.state.store.close()
 

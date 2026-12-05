@@ -1,0 +1,8 @@
+﻿Measure,Value,Note
+Test observations,2000.0,
+Observations resolved under both labels,2000.0,Agreement is computed only where both labels are one of the four conditions.
+Exact agreement (%),92.0,
+Agreement within one condition level (%),100.0,
+Cohen's kappa,0.8761117998090573,Chance-corrected agreement; undefined when only one condition occurs.
+Linear-weighted Cohen's kappa,0.9034501485962557,Partial credit for adjacent conditions.
+Waiting-time factor agreement (%),65.64999999999999,"Agreement of the predicted-wait severity score alone, across all test observations."

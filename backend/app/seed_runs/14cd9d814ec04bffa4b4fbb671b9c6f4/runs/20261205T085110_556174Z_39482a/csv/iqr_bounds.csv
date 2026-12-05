@@ -1,0 +1,4 @@
+﻿Factor,Q1,Q3,IQR,Lower Bound,Upper Bound
+Passenger Volume,101.0,478.0,377.0,-464.5,1043.5
+Vehicle Frequency,3.0,7.0,4.0,-3.0,13.0
+Actual Waiting Time,8.01675,14.9065,6.889749999999999,-2.317874999999999,25.241124999999997

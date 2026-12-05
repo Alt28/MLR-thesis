@@ -1,0 +1,5 @@
+﻿Order,Predictors,Main Effects Retained,Added for Hierarchy
+pairwise,Passenger Volume × Vehicle Frequency,True,False
+higher-order,Passenger Volume × Vehicle Frequency × Time of Day,True,False
+pairwise,Passenger Volume × Time of Day,True,True
+pairwise,Vehicle Frequency × Time of Day,True,True

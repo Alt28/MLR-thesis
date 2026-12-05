@@ -1,0 +1,5 @@
+﻿Metric,Baseline minus Enhanced,Improvement (%),Better Direction,Enhanced Better
+MSE,0.41170634542851614,10.454557539118696,lower,True
+RMSE,0.10659584501427011,5.371546318836377,lower,True
+MAE,0.12258774238851244,9.035886168230924,lower,True
+R2,-0.04266032001693565,,higher,True

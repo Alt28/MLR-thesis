@@ -1,0 +1,4 @@
+﻿Variable,Passenger Volume,Vehicle Frequency,Actual Waiting Time
+Passenger Volume,1.0,0.758,-0.449
+Vehicle Frequency,0.758,1.0,-0.5777
+Actual Waiting Time,-0.449,-0.5777,1.0

@@ -1,0 +1,6 @@
+﻿Measure,Traditional MLR,Enhanced MLR
+Exact agreement (%),92.85,92.95
+Agreement within one condition level (%),100.0,100.0
+Cohen's kappa,0.7754068983064424,0.7728177208622614
+Linear-weighted Cohen's kappa,0.7860223195180565,0.783161656829485
+Waiting-time factor agreement (%),62.25000000000001,64.35

@@ -1,0 +1,3 @@
+﻿Model,Training Rows,Feature Count,Centered Design Rank,Residual Degrees of Freedom,Condition Number,Interaction Factors Centered,Maximum VIF
+Baseline MLR,8000,437,437,7562,165197.5949247023,False,4.745679522010199
+Enhanced MLR,8000,450,449,7550,2759282.8032105574,True,26.978768928748522

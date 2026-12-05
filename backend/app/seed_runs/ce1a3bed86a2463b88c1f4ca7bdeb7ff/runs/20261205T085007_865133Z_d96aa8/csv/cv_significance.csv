@@ -1,0 +1,2 @@
+﻿Comparison,Test,Folds,Mean MSE Difference (Baseline − Enhanced),SD of MSE Difference,t Statistic,Degrees of Freedom,p-value,Result
+B vs C (Baseline vs Enhanced MLR),"Corrected resampled t-test (Nadeau & Bengio, 2003)",50,0.512944250745103,0.06163251521999545,16.016897368208035,49,4.135916994176985e-21,Statistically significant at α = 0.05 (C lower error)

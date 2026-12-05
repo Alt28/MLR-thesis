@@ -1,0 +1,3 @@
+﻿Factor,Q1,Q2,Q3,Direction,Configured Direction,Direction Source,Adjusted MLR Coefficient,Adjusted Effect p-value,Training Pearson Correlation,Status,Training Unique Values
+Passenger Volume,40.0,152.0,397.0,lower,,Adjusted MLR coefficient (other factors held constant),-0.0006635722523734809,5.516275840118724e-07,-0.44828761005056966,Valid,859.0
+Vehicle Frequency,10.0,15.0,25.0,lower,,Adjusted MLR coefficient (other factors held constant),-0.1858113407186583,0.0,-0.539489679418011,Valid,48.0

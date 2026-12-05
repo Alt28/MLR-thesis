@@ -1,0 +1,62 @@
+{
+  "schema_version": "station-calendar-v2",
+  "classification_approved": false,
+  "observed_targets_confirmed": true,
+  "prediction_inputs_available": true,
+  "test_size": 0.2,
+  "random_state": 42,
+  "split_method": "random",
+  "split_group_column": "",
+  "iqr_multiplier": 1.5,
+  "iqr_columns": [
+    "Passenger Volume",
+    "Vehicle Frequency",
+    "Actual Waiting Time"
+  ],
+  "iqr_treatment": "cap",
+  "pairwise_interactions": [
+    [
+      "Passenger Volume",
+      "Vehicle Frequency"
+    ]
+  ],
+  "higher_order_interactions": [
+    [
+      "Passenger Volume",
+      "Vehicle Frequency",
+      "Time of Day"
+    ]
+  ],
+  "interaction_selection": "automatic",
+  "center_interactions": true,
+  "hierarchical_interactions": true,
+  "cv_folds": 5,
+  "cv_repeats": 10,
+  "category_severity": {
+    "Station / Stop": {},
+    "Time of Day": {},
+    "Day of Week": {},
+    "Month of Year": {}
+  },
+  "numerical_directions": {
+    "Passenger Volume": null,
+    "Vehicle Frequency": null
+  },
+  "vehicle_frequency_unit": "vehicles/hour",
+  "wait_thresholds": [
+    5.0,
+    8.0,
+    12.0
+  ],
+  "station_thresholds": [
+    0.75,
+    1.5,
+    2.25
+  ],
+  "severity_basis": "adjusted",
+  "negative_wait_rule": "clip_for_classification_only",
+  "category_scoring": "automatic",
+  "research_notes": {
+    "source_type": "recorded"
+  }
+}

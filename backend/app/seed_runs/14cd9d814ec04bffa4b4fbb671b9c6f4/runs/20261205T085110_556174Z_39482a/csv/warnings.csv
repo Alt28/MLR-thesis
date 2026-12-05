@@ -1,0 +1,8 @@
+﻿Warning
+Enhanced MLR: at least one term has VIF above 10; individual coefficients are imprecise even if predictions are stable.
+Passenger Volume and Vehicle Frequency must be recorded in windows ending no later than the prediction time; full future-hour totals would leak future information.
+"NYC subway: Vehicle Frequency is station-complex service, potentially across multiple platforms; it is not necessarily service on the passenger's platform."
+AC Transit APC: counts may cover only counter-equipped buses. They must not be described as complete fleet service frequency.
+SUNT: repeated vehicle-presence counts are not distinct hourly bus arrivals. Identify service events before calculating Vehicle Frequency.
+Random split placed 392 Station / Stop value(s) in both the training and test partitions. Select the grouped split if repeated Station / Stop observations are dependent.
+Held-out evaluation uses one fixed random holdout of 2000 observations. Paired tests and repeated cross-validation describe variability within this dataset only; they do not establish real-world validity.

@@ -1,0 +1,6 @@
+﻿Label from actual wait,Predicted-wait label: Normal Operation,Predicted-wait label: Minor Delay,Predicted-wait label: Moderate Delay,Predicted-wait label: Severe Delay,Predicted-wait label: Pending configuration
+Normal Operation,5,0,0,0,0
+Minor Delay,0,786,76,0,0
+Moderate Delay,0,29,650,34,0
+Severe Delay,0,0,21,399,0
+Pending configuration,0,0,0,0,0
