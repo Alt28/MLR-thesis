@@ -10,7 +10,7 @@ import { CorrelationEvidence } from './CorrelationEvidence'
 
 export const titles = ['SOP 1: irregular observations (IQR control)', 'SOP 2: combined effects (interaction terms)', 'SOP 3: station condition (classification)']
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : null
-const pText = (p: unknown) => { const v = num(p); return v === null ? '—' : v < 0.001 ? 'p < 0.001' : `p = ${v.toFixed(3)}` }
+export const pText = (p: unknown) => { const v = num(p); return v === null ? '—' : v < 0.001 ? 'p < 0.001' : `p = ${v.toFixed(3)}` }
 
 export type Line = {label: string; unit?: string; trad: unknown; enh: unknown; better?: 'lower' | 'higher'; digits?: number; percent?: boolean}
 
@@ -37,11 +37,9 @@ export function Compare({left, right, lines, change = true}: {left: string; righ
   </table></div>
 }
 
-const errorLines = (a?: Row, b?: Row): Line[] => [
+export const errorLines = (a?: Record<string, unknown> | null, b?: Record<string, unknown> | null): Line[] => [
   {label: 'MSE', unit: 'squared minutes', trad: a?.MSE, enh: b?.MSE, better: 'lower'},
   {label: 'RMSE', unit: 'minutes', trad: a?.RMSE, enh: b?.RMSE, better: 'lower'},
-  {label: 'MAE', unit: 'minutes', trad: a?.MAE, enh: b?.MAE, better: 'lower'},
-  {label: 'R²', unit: 'share explained', trad: a?.R2, enh: b?.R2, better: 'higher'},
 ]
 
 export function SOPSolutions({s, busy}: {s: Experiment | null; busy: boolean; onReview?: () => void}) {
@@ -59,7 +57,7 @@ export function SOPSolutions({s, busy}: {s: Experiment | null; busy: boolean; on
     let active = true
     setTables({})
     if (!complete || !s) return
-    const names = ['heldout_significance', 'cv_summary', 'cv_significance', 'classification_comparison', 'interaction_screening']
+    const names = ['heldout_significance', 'cv_summary', 'cv_significance', 'classification_comparison', 'interaction_screening', 'condition_counts']
     Promise.all(names.map(name => api.table(s.id, name, '', 0, 100).then(t => [name, t.rows] as const).catch(() => [name, []] as const)))
       .then(pairs => {if (active) setTables(Object.fromEntries(pairs))})
     return () => {active = false}
@@ -91,6 +89,12 @@ export function SOPSolutions({s, busy}: {s: Experiment | null; busy: boolean; on
   const A = arm('A'), B = arm('B'), C = arm('C')
   const ab = rmse(A, B), bc = rmse(B, C)
   const exact = cls('Exact agreement (%)')
+  const counts = tables.condition_counts ?? []
+  const agreementLines: Line[] = [
+    {label: 'Same condition as the actual wait', unit: '% of test observations', trad: cls('Exact agreement (%)')?.['Traditional MLR'], enh: exact?.['Enhanced MLR'], better: 'higher', digits: 1, percent: true},
+    {label: 'Within one level', unit: '% of test observations', trad: cls('Agreement within one condition level (%)')?.['Traditional MLR'], enh: cls('Agreement within one condition level (%)')?.['Enhanced MLR'], better: 'higher', digits: 1, percent: true},
+    {label: "Cohen's kappa", unit: 'agreement beyond chance', trad: cls("Cohen's kappa")?.['Traditional MLR'], enh: cls("Cohen's kappa")?.['Enhanced MLR'], better: 'higher'},
+  ]
 
   return <section className="sop-solutions" aria-labelledby="sop-title">
     <div className="sop-heading"><span className="eyebrow">STATEMENT OF THE PROBLEM</span><h2 id="sop-title">Traditional vs Enhanced, by problem</h2>
@@ -109,7 +113,7 @@ export function SOPSolutions({s, busy}: {s: Experiment | null; busy: boolean; on
       <article className="panel sop-compare">
         <div className="sop-compare-head"><span className="sop-number">2</span><div><h3>{titles[1]}</h3>
           <p><strong>Problem:</strong> additive MLR cannot show that one factor's effect depends on another. <strong>Enhancement:</strong> {s!.config.interaction_selection === 'manual' ? 'the researcher-selected interaction terms are added' : `every pairwise and three-way combination was tested on the training data (${fitted} fitted); the best of each was added`}: {terms.map(t => t.join(' × ')).join('; ')}.</p></div></div>
-        <Compare left="Traditional MLR" right="Enhanced MLR" lines={[...errorLines(B, C),
+        <Compare left="Traditional MLR · with IQR control" right="Enhanced MLR · with IQR control" lines={[...errorLines(B, C),
           {label: 'Cross-validation MSE', unit: '50 folds, training data', trad: cvMse?.['Baseline Mean'], enh: cvMse?.['Enhanced Mean'], better: 'lower'}]}/>
         <p className="sop-facts">Same IQR-controlled training data and same test observations · only the interaction terms differ</p>
         {bc && <p className="sop-verdict"><Check size={16} aria-hidden="true"/>The interaction terms lowered the RMSE by <b>{bc.diff.toFixed(3)} min ({bc.pct.toFixed(1)}%)</b> · Wilcoxon {pText(sig('B vs C')?.['p-value'])} · better in {format(cvMse?.['Folds Where Enhanced Is Better (%)'], 0)}% of folds ({pText(cvSig?.['p-value'])})</p>}
@@ -119,14 +123,11 @@ export function SOPSolutions({s, busy}: {s: Experiment | null; busy: boolean; on
       <article className="panel sop-compare">
         <div className="sop-compare-head"><span className="sop-number">3</span><div><h3>{titles[2]}</h3>
           <p><strong>Problem:</strong> a prediction in minutes does not tell staff whether the station is normal or delayed. <strong>Enhancement:</strong> seven factors are scored 0–3 and averaged into Normal, Minor, Moderate or Severe.</p></div></div>
-        <Compare left="Condition from Traditional prediction" right="Condition from Enhanced prediction" lines={[
-          {label: 'Output', trad: 'Minutes', enh: 'Minutes + condition'},
-          {label: 'Same condition as the actual wait', unit: '% of test observations', trad: cls('Exact agreement (%)')?.['Traditional MLR'], enh: exact?.['Enhanced MLR'], better: 'higher', digits: 1, percent: true},
-          {label: 'Within one level', unit: '% of test observations', trad: cls('Agreement within one condition level (%)')?.['Traditional MLR'], enh: cls('Agreement within one condition level (%)')?.['Enhanced MLR'], better: 'higher', digits: 1, percent: true},
-          {label: "Cohen's kappa", unit: 'agreement beyond chance', trad: cls("Cohen's kappa")?.['Traditional MLR'], enh: cls("Cohen's kappa")?.['Enhanced MLR'], better: 'higher'},
-        ]}/>
-        <p className="sop-facts">Conditions on the test set: {LABELS.map(label => `${label} ${(s!.distribution[label] || 0).toLocaleString()}`).join(' · ')}</p>
-        {num(exact?.['Enhanced MLR']) !== null && <p className="sop-verdict"><Check size={16} aria-hidden="true"/>With the Enhanced prediction, <b>{(num(exact?.['Enhanced MLR']) as number).toFixed(1)}%</b> of station conditions match the condition from the actual wait (Traditional: {(num(exact?.['Traditional MLR']) ?? 0).toFixed(1)}%).</p>}
+        <Compare left="Condition from Traditional MLR prediction" right="Condition from Enhanced MLR prediction" change={false} lines={counts.length
+          ? counts.map(r => ({label: String(r.Condition), unit: 'test observations', trad: (num(r['Traditional MLR']) ?? 0).toLocaleString(), enh: (num(r['Enhanced MLR']) ?? 0).toLocaleString()}))
+          : LABELS.map(label => ({label, unit: 'test observations', trad: '—', enh: (s!.distribution[label] || 0).toLocaleString()}))}/>
+        <p className="sop-facts">Same seven-factor rules and same {s!.test.toLocaleString()} test observations · only the predicted wait differs</p>
+        {num(exact?.['Enhanced MLR']) !== null && <p className="sop-verdict"><Check size={16} aria-hidden="true"/><span>Every test observation gets a station condition. With the Enhanced prediction, <b>{(num(exact?.['Enhanced MLR']) as number).toFixed(1)}%</b> match the condition from the actual wait (Traditional: {(num(exact?.['Traditional MLR']) ?? 0).toFixed(1)}%). Cohen's kappa and the other checks are in the evidence.</span></p>}
         <button className="text-button sop-more" disabled={busy} onClick={() => setOpen(2)}>View SOP 3 evidence<ArrowRight size={15}/></button>
       </article>
     </div>}
@@ -152,7 +153,11 @@ export function SOPSolutions({s, busy}: {s: Experiment | null; busy: boolean; on
         <details className="disclosure"><summary>Fitted coefficients of both models</summary><div className="disclosure-body"><DataTable s={s} name="coefficients"/></div></details>
       </>}
       {open === 2 && <>
-        <p>Score = (six predictor severities + predicted-wait severity) ÷ 7, from 0 (normal) to 3 (severe). Condition boundaries: {s.config.station_thresholds.join(', ')}. Predicted-wait bands: {s.config.wait_thresholds.join(', ')} minutes.</p>
+        <h3>Agreement with the condition from the actual wait</h3>
+        <p className="section-caption">The same seven-factor rules are applied with the actual waiting time in place of the prediction; each prediction's condition is compared with that condition on the same {s.test.toLocaleString()} test observations.</p>
+        <Compare left="Condition from Traditional MLR prediction" right="Condition from Enhanced MLR prediction" lines={agreementLines}/>
+        <h3>How the condition is scored</h3>
+        <p>Score =(six predictor severities + predicted-wait severity) ÷ 7, from 0 (normal) to 3 (severe). Condition boundaries: {s.config.station_thresholds.join(', ')}. Predicted-wait bands: {s.config.wait_thresholds.join(', ')} minutes.</p>
         <p>Select an observation to see its seven scores and the rule used for each.</p>
         <DataTable s={s} name="classification" columns={['Record ID', 'Baseline Predicted Waiting Time', 'Enhanced Predicted Waiting Time', 'Overall Station Classification', 'Multi-Factor Station Score']} onRow={explain} actionLabel="Explain scores"/>
         {error && <p className="inline-error" role="alert">{error}</p>}

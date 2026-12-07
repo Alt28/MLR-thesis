@@ -64,6 +64,17 @@ export interface PredictionSOPSummary {
   sop2: {traditional_mean: number; enhanced_mean: number; traditional_min: number; enhanced_min: number; traditional_max: number;
     enhanced_max: number; mean_abs_difference: number; max_abs_difference: number; share_over_one_minute: number};
   sop3: {enhanced_counts: Record<string, number>; traditional_counts: Record<string, number>; same_condition_pct: number | null};
+  /** Present only when the uploaded file records Actual Waiting Time on every row. */
+  evaluation?: PredictionEvaluation | null;
+}
+export type ErrorMetrics = {MSE: number | null; RMSE: number | null; MAE: number | null; R2: number | null}
+export type Agreement = {exact: number | null; within_one: number | null; kappa: number | null}
+export interface PredictionEvaluation {
+  rows: number;
+  excluded_training_rows: number;
+  arms: Partial<Record<'A' | 'B' | 'C', ErrorMetrics>>;
+  tests: Record<string, Record<string, number | null>>;
+  classification: Partial<Record<'traditional' | 'enhanced', Agreement>>;
 }
 export const PREDICTORS = ['Passenger Volume', 'Vehicle Frequency', 'Station / Stop', 'Time of Day', 'Day of Week', 'Month of Year']
 export const CATEGORICAL = ['Station / Stop', 'Time of Day', 'Day of Week', 'Month of Year']

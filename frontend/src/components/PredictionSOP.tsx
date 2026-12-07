@@ -5,7 +5,7 @@ import { LABELS } from '../types'
 import { Modal } from './Common'
 import { DataTable } from './DataTable'
 import { CorrelationEvidence } from './CorrelationEvidence'
-import { Compare, titles } from './SOPSolutions'
+import { Compare, errorLines, pText, titles } from './SOPSolutions'
 import { StationCondition } from './StationCondition'
 
 const fix = (v: number | null | undefined, d = 2) => typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : '—'
@@ -23,7 +23,7 @@ function Plain({heads, rows, label}: {heads: string[]; rows: ReactNode[][]; labe
   </table></div>
 }
 
-/** Traditional vs Enhanced, by problem, for new observations. There are no actual waits here, so no accuracy is claimed. */
+/** Traditional vs Enhanced, by problem, for new observations. Accuracy is shown only when the file records every actual wait. */
 export function PredictionSOP({s, summary, rows: records}: {s: Experiment; summary: PredictionSOPSummary; rows: Row[]}) {
   const {sop1, sop2, sop3, rows} = summary
   const waits = summary.sop1_waits
@@ -53,24 +53,35 @@ export function PredictionSOP({s, summary, rows: records}: {s: Experiment; summa
   }
   const where = (row: Row) => [text(row['Station / Stop']), text(row['Day of Week']), text(row['Time of Day'])].filter(Boolean).join(' · ')
 
+  const ev = summary.evaluation && Object.keys(summary.evaluation.arms).length ? summary.evaluation : null
+  const n = ev ? ev.rows : rows
+  const gain = (a?: {RMSE: number | null} | null, b?: {RMSE: number | null} | null) =>
+    a?.RMSE != null && b?.RMSE != null ? {diff: a.RMSE - b.RMSE, pct: (a.RMSE - b.RMSE) / a.RMSE * 100} : null
+  const verdict = (g: {diff: number; pct: number} | null, what: string, test?: Record<string, number | null>) => g && <p className="sop-verdict">
+    {g.diff > 0 ? <Check size={16} aria-hidden="true"/> : <Info size={16} aria-hidden="true"/>}<span>{what} {g.diff > 0 ? 'lowered' : 'did not lower'} the RMSE on these observations
+    {g.diff > 0 ? <> by <b>{g.diff.toFixed(3)} min ({g.pct.toFixed(1)}%)</b></> : <> (change {(-g.diff).toFixed(3)} min)</>} · Wilcoxon {pText(test?.['Wilcoxon signed-rank'])}{(test?.['Wilcoxon signed-rank'] ?? 0) >= 0.05 ? ' (not significant at 0.05 for this many rows)' : ''}</span></p>
+  const agreement = (key: 'exact' | 'within_one' | 'kappa') => ({trad: ev?.classification.traditional?.[key], enh: ev?.classification.enhanced?.[key]})
+  const sameRows = ev ? `same ${n.toLocaleString()} observations, scored against their recorded waits` : `same ${n.toLocaleString()} observations`
+
   return <section className="sop-solutions prediction-sop" aria-labelledby="prediction-sop-title">
     <div className="sop-heading"><span className="eyebrow">STATEMENT OF THE PROBLEM</span><h2 id="prediction-sop-title">Traditional vs Enhanced, by problem</h2>
-      <p>Each panel compares the Traditional MLR with the enhanced workflow on these {rows.toLocaleString()} new observations. They have no recorded waits, so accuracy is shown on the Training page. Open the details only if you need the evidence tables.</p></div>
+      {ev ? <p>This file records the actual waiting time, so each panel <b>tests</b> both models on the same {n.toLocaleString()} new observations: same rows, same inputs, same measures, and only the enhancement being tested differs. The actual waits were not used by either model.{ev.excluded_training_rows ? ` ${ev.excluded_training_rows.toLocaleString()} rows that were used to train this run were left out of the scores.` : ''}</p>
+        : <p>These {rows.toLocaleString()} new observations have no recorded waits, so each panel compares the two models' <b>predictions</b> for the same rows. To test accuracy, upload a file with Actual Waiting Time filled in on every row.</p>}</div>
     <div className="sop-compare-list">
 
       <article className="panel sop-compare">
         <div className="sop-compare-head"><span className="sop-number">1</span><div><h3>{titles[0]}</h3>
           <p><strong>Problem:</strong> an extreme input can push a prediction far off. <strong>Enhancement:</strong> Passenger Volume and Vehicle Frequency outside the training IQR fences are capped at the fence before predicting.</p></div></div>
-        <Compare left="Traditional MLR · without IQR control" right="Traditional MLR · with IQR control" change={false} lines={[
+        {ev ? <Compare left="Traditional MLR · without IQR control" right="Traditional MLR · with IQR control" lines={errorLines(ev.arms.A, ev.arms.B)}/>
+        : <Compare left="Traditional MLR · without IQR control" right="Traditional MLR · with IQR control" change={false} lines={[
           ...(waits ? [
             {label: 'Average predicted wait', unit: `minutes · all ${rows.toLocaleString()} observations`, trad: fix(waits.without_mean), enh: fix(waits.with_mean)},
-            ...(waits.capped_rows ? [{label: 'Average predicted wait, capped rows', unit: `minutes · ${waits.capped_rows.toLocaleString()} observations with an extreme input`, trad: fix(waits.without_capped_mean), enh: fix(waits.with_capped_mean)}] : []),
-            {label: 'Shortest predicted wait', unit: 'minutes', trad: fix(waits.without_min), enh: fix(waits.with_min)},
-            {label: 'Longest predicted wait', unit: 'minutes', trad: fix(waits.without_max), enh: fix(waits.with_max)},
+            ...(waits.capped_rows ? [{label: 'Average predicted wait, extreme rows', unit: `minutes · the ${waits.capped_rows.toLocaleString()} observations with an extreme input`, trad: fix(waits.without_capped_mean), enh: fix(waits.with_capped_mean)}] : []),
           ] : []),
-          ...sop1.map(p => ({label: `${p.predictor} above the fence`, unit: `upper fence ${fence(p.upper)}`, trad: `${p.above.toLocaleString()} used as entered`, enh: `${p.above.toLocaleString()} capped at ${fence(p.upper)}`})),
-        ]}/>
-        <p className="sop-facts">Both columns are the Traditional MLR (no interaction terms), so only the IQR control differs · without IQR: fitted on the original training data, inputs used as entered · with IQR: fitted on the IQR-controlled data, inputs capped · the with-IQR wait is the same Traditional MLR wait compared in SOP 2</p>
+          {label: 'Extreme input values', unit: 'outside the training IQR fences', trad: `${outside.toLocaleString()} used as entered`, enh: `${outside.toLocaleString()} capped at the fence`},
+        ]}/>}
+        <p className="sop-facts">Both columns are the Traditional MLR (no interaction terms), so only the IQR control differs · {sameRows} · without IQR: fitted on the original training data, inputs used as entered · with IQR: fitted on the IQR-controlled data, inputs capped</p>
+        {ev && verdict(gain(ev.arms.A, ev.arms.B), 'IQR control', ev.tests['A vs B'])}
         <p className="sop-verdict">{outside ? <Check size={16} aria-hidden="true"/> : <Info size={16} aria-hidden="true"/>}<span>{outside
           ? <><b>{outside.toLocaleString()}</b> input value{outside === 1 ? '' : 's'}{waits?.capped_rows ? ` in ${waits.capped_rows.toLocaleString()} observation${waits.capped_rows === 1 ? '' : 's'}` : ''} {outside === 1 ? 'was' : 'were'} outside the training fences and capped{waits ? <>. Across all {rows.toLocaleString()} observations, the two predictions differ by <b>{fix(waits.mean_abs_change)} min</b> on average (up to {fix(waits.max_abs_change)} min)</> : ''}.</>
           : <>All inputs are inside the training fences, so no value needed capping{waits ? <>; the predicted wait still differs by {fix(waits.mean_abs_change)} min on average because the with-IQR model was fitted on IQR-controlled training data</> : ''}.</>}</span></p>
@@ -80,25 +91,25 @@ export function PredictionSOP({s, summary, rows: records}: {s: Experiment; summa
       <article className="panel sop-compare">
         <div className="sop-compare-head"><span className="sop-number">2</span><div><h3>{titles[1]}</h3>
           <p><strong>Problem:</strong> additive MLR gives each factor the same effect in every situation. <strong>Enhancement:</strong> the Enhanced MLR adds {terms.length ? terms.join('; ') : 'the selected interaction terms'}, so one factor's effect can depend on another.</p></div></div>
-        <Compare left="Traditional MLR" right="Enhanced MLR" change={false} lines={[
-          {label: 'Average predicted wait', unit: 'minutes', trad: fix(sop2.traditional_mean), enh: fix(sop2.enhanced_mean)},
-          {label: 'Shortest predicted wait', unit: 'minutes', trad: fix(sop2.traditional_min), enh: fix(sop2.enhanced_min)},
-          {label: 'Longest predicted wait', unit: 'minutes', trad: fix(sop2.traditional_max), enh: fix(sop2.enhanced_max)},
-        ]}/>
-        <p className="sop-facts">Same inputs for both models · only the interaction terms differ</p>
-        <p className="sop-verdict"><Check size={16} aria-hidden="true"/><span>The two models differ by <b>{fix(sop2.mean_abs_difference)} min</b> on average (up to {fix(sop2.max_abs_difference)} min); {fix(sop2.share_over_one_minute, 1)}% of observations differ by more than 1 minute. These are the situations where the combined effects matter.</span></p>
+        {ev ? <Compare left="Traditional MLR · with IQR control" right="Enhanced MLR · with IQR control" lines={errorLines(ev.arms.B, ev.arms.C)}/>
+        : <Compare left="Traditional MLR · with IQR control" right="Enhanced MLR · with IQR control" change={false} lines={[
+          {label: 'Average predicted wait', unit: `minutes · all ${rows.toLocaleString()} observations`, trad: fix(sop2.traditional_mean), enh: fix(sop2.enhanced_mean)},
+        ]}/>}
+        <p className="sop-facts">Same IQR-controlled training data, same capped inputs, {sameRows} · only the interaction terms differ</p>
+        {ev ? verdict(gain(ev.arms.B, ev.arms.C), 'The interaction terms', ev.tests['B vs C'])
+          : <p className="sop-verdict"><Check size={16} aria-hidden="true"/><span>The two models differ by <b>{fix(sop2.mean_abs_difference)} min</b> on average (up to {fix(sop2.max_abs_difference)} min); {fix(sop2.share_over_one_minute, 1)}% of observations differ by more than 1 minute. These are the situations where the combined effects matter.</span></p>}
         <button className="text-button sop-more" onClick={() => setOpen(1)}>View SOP 2 evidence<ArrowRight size={15}/></button>
       </article>
 
       <article className="panel sop-compare">
         <div className="sop-compare-head"><span className="sop-number">3</span><div><h3>{titles[2]}</h3>
           <p><strong>Problem:</strong> a prediction in minutes does not tell staff whether the station is normal or delayed. <strong>Enhancement:</strong> seven factors are scored 0–3 and averaged into Normal, Minor, Moderate or Severe.</p></div></div>
-        <Compare left="Traditional MLR output" right="Enhanced MLR output" change={false} lines={[
-          {label: 'Output', trad: 'Minutes only', enh: 'Minutes + station condition'},
-          ...shown.map(label => ({label, unit: 'observations', trad: (tradCounts[label] || 0).toLocaleString(), enh: (enhCounts[label] || 0).toLocaleString()})),
-        ]}/>
-        <p className="sop-facts">Traditional MLR reports minutes only; its column shows the condition its prediction would get, for comparison</p>
-        <p className="sop-verdict"><Check size={16} aria-hidden="true"/><span>Every observation gets a station condition: {shown.map(label => `${label} ${(enhCounts[label] || 0).toLocaleString()}`).join(' · ')}.{sop3.same_condition_pct !== null && <> The Traditional prediction would give the same condition for <b>{fix(sop3.same_condition_pct, 1)}%</b> of them.</>}</span></p>
+        <Compare left="Condition from Traditional MLR prediction" right="Condition from Enhanced MLR prediction" change={false}
+          lines={shown.map(label => ({label, unit: 'observations', trad: (tradCounts[label] || 0).toLocaleString(), enh: (enhCounts[label] || 0).toLocaleString()}))}/>
+        <p className="sop-facts">Same seven-factor rules, {sameRows} · only the predicted wait that enters the rules differs</p>
+        <p className="sop-verdict"><Check size={16} aria-hidden="true"/><span>{ev && agreement('exact').enh != null
+          ? <>Every observation gets a station condition. With the Enhanced prediction, <b>{fix(agreement('exact').enh, 1)}%</b> match the condition from the actual wait (Traditional: {fix(agreement('exact').trad, 1)}%). Cohen's kappa and the other checks are in the evidence.</>
+          : <>Every observation gets a station condition: {shown.map(label => `${label} ${(enhCounts[label] || 0).toLocaleString()}`).join(' · ')}.{sop3.same_condition_pct !== null && <> The Traditional prediction gives the same condition for <b>{fix(sop3.same_condition_pct, 1)}%</b> of them.</>}</>}</span></p>
         <button className="text-button sop-more" onClick={() => setOpen(2)}>View SOP 3 evidence<ArrowRight size={15}/></button>
       </article>
     </div>
@@ -131,6 +142,14 @@ export function PredictionSOP({s, summary, rows: records}: {s: Experiment; summa
         <details className="disclosure"><summary>Fitted coefficients of both models</summary><div className="disclosure-body"><DataTable s={s} name="coefficients"/></div></details>
       </>}
       {open === 2 && <>
+        {ev && <><h3>Agreement with the condition from the actual wait</h3>
+          <p className="section-caption">The same seven-factor rules are applied with the recorded wait in place of the prediction; each prediction's condition is compared with that condition on the same {n.toLocaleString()} observations.</p>
+          <Compare left="Condition from Traditional MLR prediction" right="Condition from Enhanced MLR prediction" lines={[
+            {label: 'Same condition as the actual wait', unit: '% of observations', ...agreement('exact'), better: 'higher' as const, digits: 1, percent: true},
+            {label: 'Within one level', unit: '% of observations', ...agreement('within_one'), better: 'higher' as const, digits: 1, percent: true},
+            {label: "Cohen's kappa", unit: 'agreement beyond chance', ...agreement('kappa'), better: 'higher' as const},
+          ]}/>
+          <h3>How the condition is scored</h3></>}
         <p>Score = (six predictor severities + predicted-wait severity) ÷ 7, from 0 (normal) to 3 (severe). Condition boundaries: {s.config.station_thresholds.join(', ')}. Predicted-wait bands: {s.config.wait_thresholds.join(', ')} minutes.</p>
         <p>Select an observation to see its seven scores and the rule used for each.</p>
         <Plain label="Station conditions for these observations" heads={['Record ID', 'Observation', 'Traditional (min)', 'Enhanced (min)', 'Station condition', 'Score', '']}

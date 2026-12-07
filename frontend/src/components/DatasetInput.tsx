@@ -31,7 +31,7 @@ function RequiredVariables({context}: {context: 'training' | 'prediction'}) {
     <dl className="required-grid">{PREDICTORS.map(c => {const Icon = VARIABLE_ICONS[c]; return <div key={c} className="required-item"><span className="required-icon" aria-hidden="true"><Icon size={16} strokeWidth={1.8}/></span><div><dt>{c}</dt><dd>{VARIABLE_HINTS[c]}</dd></div></div>})}</dl>
     <p className={`required-target ${context}`}>{context === 'training'
       ? <><strong>{TARGET} (minutes)</strong> must be recorded: it is what the models learn from and are tested on.</>
-      : <><strong>{TARGET}</strong> is not needed: leave it blank or omit the column.</>} Extra columns are kept as metadata.</p>
+      : <><strong>{TARGET}</strong> is optional: leave it blank to predict, or fill it on every row to also test both models. It never enters either model.</>} Extra columns are kept as metadata.</p>
   </>
 }
 const FULL_PAGE = 25

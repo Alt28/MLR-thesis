@@ -91,9 +91,8 @@ export function PredictionPage({w, incoming, consumeIncoming}: {w: Workspace; in
     request.current++; setResult(null)
     try {
       const inspection = await api.inspect(file)
-      if (inspection.purpose === 'training') {
-        setWrongPage(true)
-        throw new Error('This file contains recorded Actual Waiting Time values. Use the Training page to train models and compare accuracy. This page predicts rows with blank or omitted actual waiting times.')
+      if (inspection.purpose === 'training' && inspection.unknown_waits > 0) {
+        throw new Error('Actual Waiting Time is filled on some rows and blank on others. Fill it on every row to test the models, or leave the whole column blank to predict only.')
       }
       acceptDataset({file, inspection}); return true
     } catch (e) {setRejected(file.name); setError(e instanceof Error ? e.message : 'The dataset could not be read.'); return false}
@@ -113,10 +112,10 @@ export function PredictionPage({w, incoming, consumeIncoming}: {w: Workspace; in
   const inputWorkspace = {...w, experiment: null, busy, error, setError, operation: checking ? 'upload' as const : null}
   return <>
     <WorkflowHeading stage="prediction" current={result ? 3 : dataset ? 2 : 1}/>
-    <div className="prediction-explainer"><GitBranch size={19}/><p><strong>Predict first. Evaluate when actual waits are recorded.</strong> This page compares the two models' estimates. Accuracy scores belong to the recorded test data on Training.</p></div>
+    <div className="prediction-explainer"><GitBranch size={19}/><p><strong>Predict new observations, and test the models when their actual waits are known.</strong> Leave Actual Waiting Time blank to predict only. Fill it on every row and the page also scores the Traditional and Enhanced MLR on the same rows. The recorded waits are never used by either model.</p></div>
     <div className="workflow-grid">
       <section className="panel workflow-data" aria-labelledby="prediction-data-title">
-        <div className="workflow-card-heading"><span className="heading-icon"><Database size={19}/></span><div><h2 id="prediction-data-title">New observations</h2><p>Leave Actual Waiting Time blank or omit its column</p></div><span className="small-badge">01</span></div>
+        <div className="workflow-card-heading"><span className="heading-icon"><Database size={19}/></span><div><h2 id="prediction-data-title">New observations</h2><p>Actual Waiting Time: blank to predict, filled to also test</p></div><span className="small-badge">01</span></div>
         <DatasetInput w={inputWorkspace} context="prediction" predictionDataset={dataset} rejected={rejected} upload={upload} usePrevious={() => {setRejected(''); setError(''); setWrongPage(false)}}/>
         {wrongPage && <a className="button small" href="#/training">Go to Training<ArrowRight size={15}/></a>}
         {error && !rejected && <p className="inline-error" role="alert">{error}</p>}
@@ -129,7 +128,7 @@ export function PredictionPage({w, incoming, consumeIncoming}: {w: Workspace; in
         {model && selected && <div className="selected-model-card"><span className="model-ready-dot"/><div><strong>Traditional + Enhanced MLR</strong><p>{model.transport_mode === 'train' ? 'Train' : 'Bus'} models · trained {trainedAt(model.created)}</p><small>Use the same units, stations and category definitions as the training data.</small></div></div>}
         {dataset && !sourceReview && <label className="checkbox-line prediction-consent"><input type="checkbox" aria-label="Confirm prediction input availability" checked={inputsAvailable} disabled={busy} onChange={e => {setInputsAvailable(e.target.checked); setResult(null)}}/><span>These passenger and vehicle counts were available at prediction time, from completed observation windows.</span></label>}
         {blockReason && <div id="model-block-reason" className="setup-notice" role="status"><p>{blockReason}</p>{dataset && !sourceReview && mode !== 'unknown' && !candidates.length && <a href="#/training">Go to Training<ArrowRight size={14}/></a>}</div>}
-        <div className="run-area"><button className="button primary run-button" disabled={busy || !!rejected || !!blockReason} aria-describedby={blockReason ? 'model-block-reason' : undefined} onClick={() => void predict()}>{busy ? <LoaderCircle size={18} className="spinning"/> : <Play size={17}/>} {predicting ? 'Generating predictions...' : checking ? 'Checking file...' : loadingModel ? 'Loading models...' : 'Generate predictions'}{!busy && <ArrowRight size={17}/>}</button><p>Predicted times appear in their own columns. Actual Waiting Time stays blank.</p></div>
+        <div className="run-area"><button className="button primary run-button" disabled={busy || !!rejected || !!blockReason} aria-describedby={blockReason ? 'model-block-reason' : undefined} onClick={() => void predict()}>{busy ? <LoaderCircle size={18} className="spinning"/> : <Play size={17}/>} {predicting ? 'Generating predictions...' : checking ? 'Checking file...' : loadingModel ? 'Loading models...' : 'Generate predictions'}{!busy && <ArrowRight size={17}/>}</button><p>Predicted times appear in their own columns. A recorded Actual Waiting Time is shown beside them and used only for scoring.</p></div>
         {model?.provenance && <details className="disclosure model-source"><summary>Training source notes</summary><div className="disclosure-body"><p>{model.provenance.message}</p></div></details>}
       </section>
     </div>

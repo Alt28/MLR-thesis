@@ -86,6 +86,18 @@ def result_tables(result):
         tables.update(study_metrics=study["metrics"], study_comparisons=study["comparisons"],
                       study_predictions=study["predictions"], original_coefficients=original_coefficients,
                       original_model_checks=pd.DataFrame(study["original_model"].diagnostics))
+        try:  # SOP 3: how many test observations get each condition from the Traditional and the Enhanced prediction
+            label = "Overall Station Classification"
+            traditional = result.classifier.classify(prepared.test, study["predictions"]["B Predicted Wait"])[label].astype(str)
+            enhanced = result.predictions[label].astype(str)
+            order = ["Normal Operation", "Minor Delay", "Moderate Delay", "Severe Delay", "Requires Researcher Decision"]
+            shown = [c for c in order if (traditional == c).any() or (enhanced == c).any()]
+            shown += sorted((set(traditional) | set(enhanced)) - set(shown))
+            tables["condition_counts"] = pd.DataFrame({"Condition": shown,
+                                                       "Traditional MLR": [int((traditional == c).sum()) for c in shown],
+                                                       "Enhanced MLR": [int((enhanced == c).sum()) for c in shown]})
+        except Exception:  # informative only; never blocks the other tables
+            pass
     validation = getattr(result, "validation", {}) or {}
     for name in VALIDATION_TABLES:
         if isinstance(validation.get(name), pd.DataFrame):

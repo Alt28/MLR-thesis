@@ -222,8 +222,19 @@ def test_complete_web_workflow(web, fixture_data):
     stale_prediction = web.post(base + "/predict", data={"revision": s["revision"] - 1},
                                 files={"file": ("future.csv", target_free)})
     assert stale_prediction.status_code == 409
-    labeled_prediction = web.post(base + "/predict", files={"file": ("labeled.csv", labeled.to_csv(index=False).encode(), "text/csv")})
-    assert labeled_prediction.status_code == 400 and "must omit" in labeled_prediction.text
+    labeled_prediction = web.post(base + "/predict", data={"inputs_available": "true"}, files={"file": ("labeled.csv", labeled.to_csv(index=False).encode(), "text/csv")})
+    # Recorded waits are used only to score the predictions; rows the run was fitted on are not scored.
+    assert labeled_prediction.status_code == 200, labeled_prediction.text
+    evaluation = labeled_prediction.json()["sop_summary"]["evaluation"]
+    assert evaluation["excluded_training_rows"] == s["training"]
+    assert evaluation["rows"] == len(labeled) - s["training"]
+    assert set(evaluation["arms"]) >= {"B", "C"} and evaluation["arms"]["C"]["RMSE"] >= 0
+    assert labeled_prediction.json()["rows"][0]["Actual Waiting Time"] == pytest.approx(float(labeled.iloc[0]["Actual Waiting Time"]))
+    partly = labeled.copy()
+    partly.loc[partly.index[0], "Actual Waiting Time"] = None
+    partial_prediction = web.post(base + "/predict", data={"inputs_available": "true"},
+                                  files={"file": ("partial.csv", partly.to_csv(index=False).encode(), "text/csv")})
+    assert partial_prediction.status_code == 400 and "every row" in partial_prediction.text
     invalid_prediction = web.post(base + "/predict", files={"file": ("bad.csv", b"invalid\nvalue", "text/csv")})
     assert invalid_prediction.status_code == 400 and "Missing required" in invalid_prediction.text
     # Reload server-created state: persisted models/results retain their exact revision.

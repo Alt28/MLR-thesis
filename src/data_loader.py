@@ -197,9 +197,19 @@ def dataset_mode(data):
     return next(iter(modes)) if column else "unknown"
 
 
-def load_prediction_dataset_bytes(name, content):
+def load_prediction_dataset_bytes(name, content, allow_actual=False):
+    """Rows to predict. With allow_actual, a file whose every row has a recorded wait keeps it for scoring only."""
     data = load_dataset_bytes(name, content, require_target=False)
-    if recorded_target_mask(data).any():
+    recorded = recorded_target_mask(data)
+    if allow_actual and recorded.any():
+        if not recorded.all():
+            raise ValueError(f"Fill {TARGET} on every row to test the models, or leave the whole column blank to predict only.")
+        values = pd.to_numeric(data[TARGET], errors="coerce")
+        if values.isna().any() or (values < 0).any():
+            raise ValueError(f"{TARGET} must be a number of minutes, zero or more, on every row.")
+        data[TARGET] = values.astype(float)
+        return data
+    if recorded.any():
         raise ValueError(
             f"Prediction-only files must omit {TARGET} or leave every value in that column blank; "
             "use the training and evaluation workflow for recorded waits."

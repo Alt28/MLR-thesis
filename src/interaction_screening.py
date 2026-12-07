@@ -73,8 +73,8 @@ def screen_interactions(training, config):
 def correlation_evidence(training, terms):
     """Pearson correlations that show why the interaction terms are needed (training rows only).
 
-    Returns (matrix, groups). The matrix pairs Passenger Volume, Vehicle Frequency and the actual wait. The groups table repeats the volume-wait and frequency-wait relationship inside each level of the
-    factors used by the selected terms: if a relationship changes from one group to another, the effect of one
+    Returns (matrix, groups). The matrix pairs Passenger Volume, Vehicle Frequency and the actual wait. The groups table repeats the volume-wait and frequency-wait relationship inside each level of every
+    fitted categorical factor (selected terms first): if a relationship changes from one group to another, the effect of one
     predictor depends on the other, which is what an interaction term models.
     """
     pv, vf = "Passenger Volume", "Vehicle Frequency"
@@ -97,7 +97,9 @@ def correlation_evidence(training, terms):
     rows = [describe("All training rows", "All", data.index),
             describe(f"{vf} (median {median:g})", f"Low (≤ {median:g})", data.index[data[vf] <= median]),
             describe(f"{vf} (median {median:g})", f"High (> {median:g})", data.index[data[vf] > median])]
+    # Every fitted categorical factor, not only those in the selected terms, so the combinations can be compared.
     factors = [f for term in terms for f in term if f in CATEGORICAL and f != EXCLUDED]
+    factors += [f for f in CATEGORICAL if f != EXCLUDED and f in training]
     for factor in dict.fromkeys(factors):
         levels = [v for v in CATEGORY_VALUES.get(factor, ()) if (training[factor] == v).any()] or sorted(training[factor].dropna().unique())
         rows += [describe(factor, str(level), training.index[training[factor] == level]) for level in levels]

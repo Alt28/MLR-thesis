@@ -325,8 +325,47 @@ class ExperimentStore:
         return {"original": records(p.original.loc[[record_id]])[0], "decision": s["decisions"].get(record_id), "flagged": record_id in set(p.flags[ROW_ID])}
 
     @staticmethod
+    def _prediction_evaluation(s, data, predictions, actual):
+        """Accuracy of every arm on the same new rows, when the file records their actual waits.
+
+        Rows used to fit the run are left out, so no model is scored on data it learned from.
+        """
+        fitted_ids = set(s["prepared"].training[ROW_ID].astype(str))
+        ids = data[ROW_ID].astype(str) if ROW_ID in data else pd.Series("", index=data.index)
+        keep = ~ids.isin(fitted_ids)
+        result = {"rows": int(keep.sum()), "excluded_training_rows": int((~keep).sum()), "arms": {}, "tests": {}, "classification": {}}
+        if keep.sum() < 2:
+            return result
+        y = actual[keep]
+        columns = {"A": WITHOUT_IQR, "B": "Baseline Predicted Waiting Time", "C": "Enhanced Predicted Waiting Time"}
+        columns = {arm: col for arm, col in columns.items() if col in predictions}
+        result["arms"] = {arm: metrics(y, predictions.loc[keep, col]) for arm, col in columns.items()}
+        from src.validation import paired_error_tests, classification_agreement
+        pairs = [(a, b, "", columns[a], columns[b]) for a, b in (("A", "B"), ("B", "C")) if a in columns and b in columns]
+        tests = paired_error_tests(y, predictions.loc[keep], pairs)
+        for row in tests.to_dict("records"):
+            p_value = row.get("p-value")
+            result["tests"].setdefault(row["Comparison"], {})[row["Test"]] = None if p_value is None or pd.isna(p_value) else float(p_value)
+        classifier = s["result"].classifier
+        scored = data.loc[keep].assign(**{TARGET: y})
+        for name, col in (("traditional", columns["B"]), ("enhanced", columns["C"])):
+            try:
+                labels = classifier.classify(scored, predictions.loc[keep, col])
+                summary, _ = classification_agreement(classifier, scored, labels)
+                value = dict(zip(summary["Measure"], summary["Value"]))
+                result["classification"][name] = {
+                    "exact": value.get("Exact agreement (%)"), "within_one": value.get("Agreement within one condition level (%)"),
+                    "kappa": value.get("Cohen's kappa")}
+            except Exception:  # agreement is supporting evidence; never block the predictions
+                pass
+        clean = lambda v: None if v is None or pd.isna(v) else float(v)
+        result["arms"] = {arm: {k: clean(v) for k, v in m.items()} for arm, m in result["arms"].items()}
+        result["classification"] = {k: {m: clean(v) for m, v in d.items()} for k, d in result["classification"].items()}
+        return result
+
+    @staticmethod
     def _prediction_sop_summary(s, data, predictions, classified):
-        """Traditional vs Enhanced, by problem, for new observations (no actual waits, so no accuracy)."""
+        """Traditional vs Enhanced, by problem, for new observations."""
         n = len(data)
         bounds = getattr(s["result"].models, "clip_bounds", None) or {}
         sop1 = []
@@ -385,7 +424,9 @@ class ExperimentStore:
                 raise HTTPException(409, "Complete both model fits before predicting new observations.")
             if getattr(s["result"].classifier, "method_version", 1) != CLASSIFICATION_VERSION:
                 raise HTTPException(409, "Re-run the analysis to update the saved classification rules before predicting.")
-            data = load_prediction_dataset_bytes(name, content)
+            data = load_prediction_dataset_bytes(name, content, allow_actual=True)
+            # Recorded waits never enter either model; they only score the predictions afterwards.
+            actual = data.pop(TARGET) if TARGET in data else None
             mode = dataset_mode(data)
             if mode != "unknown" and transport_mode not in ("unknown", mode):
                 raise ValueError("The selected transport mode does not match the uploaded rows.")
@@ -409,10 +450,14 @@ class ExperimentStore:
                 for column in originals.columns
                 if column in predictions.columns or column in classified.columns
             })
-            output = pd.concat([originals, predictions, classified], axis=1)
+            parts = [originals, predictions, classified]
+            if actual is not None:
+                parts.insert(1, actual.rename(TARGET).to_frame())
+            output = pd.concat(parts, axis=1)
             station_summary, station_aggregation = aggregate_station_scores(
                 output, s["prepared"].config.station_thresholds)
             sop_summary = self._prediction_sop_summary(s, data, predictions, classified)
+            sop_summary["evaluation"] = None if actual is None else self._prediction_evaluation(s, data, predictions, actual)
             return {
                 "sop_summary": sop_summary,
                 "columns": list(output.columns), "rows": records(output),
