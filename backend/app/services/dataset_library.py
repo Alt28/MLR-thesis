@@ -9,18 +9,34 @@ def library_root():
     return Path(os.environ.get("MLR_DATASET_LIBRARY_DIR", PROJECT_ROOT / "data" / "collected")).resolve()
 
 
+def max_training_rows():
+    """Largest training file the library offers; 0 means no limit.
+
+    On Render (which sets RENDER) the free instance has a fraction of one CPU, so the full 10,000-row training
+    files take many minutes to train there. The hosted library offers the 2,000-row files instead; the full
+    runs ship as saved runs (backend/seed_runs). Set MLR_LIBRARY_MAX_TRAINING_ROWS to override."""
+    value = os.environ.get("MLR_LIBRARY_MAX_TRAINING_ROWS")
+    if value is not None and value.strip():
+        return max(0, int(value))
+    return 2000 if os.environ.get("RENDER") else 0
+
+
 def entries():
     root = library_root()
     manifest = root / "library.json"
     if not manifest.is_file():
         return []
     items = json.loads(manifest.read_text(encoding="utf-8"))
+    limit = max_training_rows()
     available = []
     for item in items:
         file = (root / item["filename"]).resolve()
+        use = purpose(item)
+        if limit and use == "training" and int(item.get("records") or 0) > limit:
+            continue
         if (file.parent == root and file.suffix in (".csv", ".xlsx")
                 and file.is_file() and 0 < file.stat().st_size <= MAX_UPLOAD_BYTES):
-            available.append({**item, "purpose": purpose(item)})
+            available.append({**item, "purpose": use})
     return available
 
 

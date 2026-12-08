@@ -342,3 +342,30 @@ def test_library_lists_purpose_per_page():
     assert purpose({"filename": "TRAIN_NYC_HEADWAY_WAITS_TRAINING_2000.csv"}) == "training"
     assert purpose({"filename": "anything.csv", "purpose": "prediction"}) == "prediction"
     assert purpose({"filename": "AC_SOURCE_REVIEW.csv", "kind": "source_review"}) == "both"
+
+
+def test_hosted_library_offers_only_quick_training_files(tmp_path, monkeypatch):
+    import json
+    from backend.app.services.dataset_library import entries
+    items = [{"id": "full", "filename": "TRAIN_FULL_TRAINING.csv", "records": 10000},
+             {"id": "quick", "filename": "TRAIN_FULL_TRAINING_2000.csv", "records": 2000},
+             {"id": "predict", "filename": "NYC_TRAIN_PREDICTION_SET_50.csv", "records": 50}]
+    for item in items:
+        (tmp_path / item["filename"]).write_text("a\n1\n", encoding="utf-8")
+    (tmp_path / "library.json").write_text(json.dumps(items), encoding="utf-8")
+    monkeypatch.setenv("MLR_DATASET_LIBRARY_DIR", str(tmp_path))
+    monkeypatch.delenv("MLR_LIBRARY_MAX_TRAINING_ROWS", raising=False)
+    monkeypatch.delenv("RENDER", raising=False)
+    assert [x["id"] for x in entries()] == ["full", "quick", "predict"]
+    monkeypatch.setenv("RENDER", "true")
+    assert [x["id"] for x in entries()] == ["quick", "predict"]
+    monkeypatch.setenv("MLR_LIBRARY_MAX_TRAINING_ROWS", "0")
+    assert [x["id"] for x in entries()] == ["full", "quick", "predict"]
+
+
+def test_status_endpoint_is_small(web, fixture_data):
+    state = upload(web, fixture_data)
+    status = web.get(f"/api/experiments/{state['id']}/status")
+    assert status.status_code == 200
+    assert status.json() == {"id": state["id"], "status": "ready", "error": None, "revision": state["revision"]}
+    assert web.get("/api/experiments/missing/status").status_code == 404

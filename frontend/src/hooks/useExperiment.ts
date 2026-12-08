@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api } from '../services/api'
+import { api, ApiError } from '../services/api'
 import type { Experiment, ExperimentListItem, ResearchConfig } from '../types'
 
 export function useExperiment() {
@@ -29,17 +29,37 @@ export function useExperiment() {
   }, [accept])
   useEffect(() => {
     if (experiment?.status !== 'running') return
+    // Poll the small status endpoint, and load the full results only once training ends. A busy hosted server
+    // (one shared CPU) can briefly answer 502/503 or drop a request while it trains; keep waiting through that
+    // and report a problem only after it has been unreachable for several minutes.
     let active = true
-    const timer = setInterval(() => {
-      api.get(experiment.id).then(s => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let failingSince = 0
+    const check = async () => {
+      try {
+        const state = await api.status(experiment.id)
+        failingSince = 0
         if (!active) return
-        accept(s)
-        if (s.status === 'error') setError(s.error || 'Training failed.')
-        if (s.status === 'complete') setNotice('Experiment complete. Results and export files are ready.')
-        if (s.status === 'partial') setNotice('Model trained. Train the remaining model to complete the comparison.')
-      }).catch(e => { if (active) setError(e.message) })
-    }, 1000)
-    return () => { active = false; clearInterval(timer) }
+        if (state.status !== 'running') {
+          const s = await api.get(experiment.id)
+          if (!active) return
+          accept(s)
+          if (s.status === 'error') setError(s.error || 'Training failed.')
+          if (s.status === 'complete') setNotice('Experiment complete. Results and export files are ready.')
+          if (s.status === 'partial') setNotice('Model trained. Train the remaining model to complete the comparison.')
+          return
+        }
+      } catch (e) {
+        if (!active) return
+        const status = e instanceof ApiError ? e.status : 0
+        if (status && status < 500) { setError(e instanceof Error ? e.message : 'Training failed.'); return }
+        failingSince ||= Date.now()
+        if (Date.now() - failingSince > 5 * 60_000) setError('The server has not answered for several minutes. Training may still finish; reopen this experiment later to check.')
+      }
+      if (active) timer = setTimeout(check, 3000)
+    }
+    timer = setTimeout(check, 2000)
+    return () => { active = false; clearTimeout(timer) }
   }, [experiment?.id, experiment?.status, accept])
   const perform = async (task: () => Promise<void>, operation: 'upload' | 'analyze' | 'saving' = 'saving') => {
     setWorking(true); setOperation(operation); setError(''); setNotice('')
@@ -56,14 +76,19 @@ export function useExperiment() {
     if (!experiment) return
     accept(await api.configure(experiment, config, approve)); setNotice('Settings saved as a new revision. Train the models again to update results.')
   })
+  // Training has started once the server accepts the request; if the busy server then misses the follow-up
+  // request, show the experiment as running and let the status check pick it up.
+  const started = async (s: Experiment) => {
+    try { accept(await api.get(s.id)) } catch { accept({...s, status: 'running', error: null}) }
+  }
   const train = (selection: string) => perform(async () => {
     if (!experiment) return
-    await api.train(experiment, selection); accept(await api.get(experiment.id))
+    await api.train(experiment, selection); await started(experiment)
   })
   const analyze = (approve = false, retain = false, reason = '', declare = false) => perform(async () => {
     if (!experiment) return
     await api.analyze(experiment, approve, retain, reason, declare)
-    accept(await api.get(experiment.id))
+    await started(experiment)
   }, 'analyze')
   const review = (id: string, action: string, reason: string, corrections: Record<string, string | number>) => perform(async () => {
     if (!experiment) return

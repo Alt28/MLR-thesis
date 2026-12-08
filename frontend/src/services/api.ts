@@ -41,6 +41,7 @@ export const api = {
   file: asset,
   list: () => request<ExperimentListItem[]>('/experiments'),
   get: (id: string) => request<Experiment>(`/experiments/${id}`),
+  status: (id: string) => request<{id: string; status: Experiment['status']; error: string | null; revision: number}>(`/experiments/${id}/status`),
   cloudImport: (provider: 'google' | 'onedrive', url: string) => request<Experiment>('/cloud-import', json('POST', {provider, url})),
   library: () => request<LibraryDataset[]>('/datasets/library'),
   match: (values: Record<string, string[]>, transport_mode: string) => request<RunMatch[]>('/experiments/match', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({values, transport_mode})}),

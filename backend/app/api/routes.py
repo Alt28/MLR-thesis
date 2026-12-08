@@ -85,6 +85,15 @@ def experiment(sid: str, request: Request):
     with store.lock: return store.summary(store.get(sid))
 
 
+@router.get("/experiments/{sid}/status")
+def experiment_status(sid: str, request: Request):
+    """Small progress check for polling while training runs (the full summary is large)."""
+    store = request.app.state.store
+    with store.lock:
+        s = store.get(sid)
+        return {"id": sid, "status": s["status"], "error": s.get("error"), "revision": s["revision"]}
+
+
 @router.post("/cloud-import", status_code=201)
 async def cloud_import(payload: CloudImportRequest, request: Request):
     from ..services.cloud_import import fetch_dataset
