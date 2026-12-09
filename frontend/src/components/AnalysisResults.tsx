@@ -11,6 +11,7 @@ import { TransportOutputs, TransportContext, observationMode } from './Transport
 import { ControlledComparisons, StatisticalChecks } from './ResearchProtocol'
 import { ExportResults, ResearchDetails } from './ResearchDetails'
 import { PredictionExplanations } from './PredictionExplanations'
+import { InteractionBreakdown } from './InteractionBreakdown'
 
 const minutes = (value: unknown) => typeof value === 'number'
   ? value.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '—'
@@ -111,6 +112,7 @@ export function AnalysisResults({s}: {s: Experiment}) {
         {row && <><p className="observation-label">Observation <strong>{String(row['Record ID'])}</strong>{s.metadata.map(k => row[k] != null ? <span key={k}>{k}: {String(row[k])}</span> : null)}</p>
           <dl className="prediction-reference"><div><dt title={columnHelp[TARGET]}>Actual Waiting Time</dt><dd>{minutes(row[TARGET])} <small>min</small></dd></div><div><dt title={columnHelp['Baseline Predicted Waiting Time']}>Traditional MLR Prediction</dt><dd>{minutes(row['Baseline Predicted Waiting Time'])} <small>min</small></dd></div><div><dt title={columnHelp['Enhanced Predicted Waiting Time']}>Enhanced MLR Prediction</dt><dd>{minutes(row['Enhanced Predicted Waiting Time'])} <small>min</small></dd></div></dl>
           <dl className="research-facts prediction-errors"><div><dt title={columnHelp['Prediction Error']}>Traditional Prediction Error</dt><dd>{closer === 'baseline' && <span className="closer-tag">Closer</span>}{format(row['Baseline Error (actual - predicted)'])} min</dd></div><div><dt title={columnHelp['Prediction Error']}>Enhanced Prediction Error</dt><dd>{closer === 'enhanced' && <span className="closer-tag">Closer</span>}{format(row['Enhanced Error (actual - predicted)'])} min</dd></div><div><dt title={columnHelp['Overall Station Classification']}>Station Condition</dt><dd><span className={`condition-pill band-${LABELS.indexOf(condition)}`}>{condition}</span></dd></div><div><dt title={columnHelp['Multi-Factor Station Score']}>Multi-Factor Score</dt><dd>{format(row['Multi-Factor Station Score'])}{typeof row['Multi-Factor Station Score'] === 'number' ? ' / 3' : ' (Requires Researcher Decision)'}</dd></div></dl>
+          <InteractionBreakdown s={s} row={row}/>
           <details className="disclosure"><summary>What do these values mean?</summary><div className="disclosure-body"><PredictionExplanations/></div></details>
           {(row['Baseline Negative Prediction'] || row['Enhanced Negative Prediction']) && <p className="decision-note">Negative estimates stay unchanged in the error calculation. For station scoring only, a negative enhanced wait is treated as zero.</p>}
           {row['Unseen Categories'] && <p className="decision-note">Some categories were not present in the training data: {String(row['Unseen Categories'])}. Interpret this prediction with care.</p>}

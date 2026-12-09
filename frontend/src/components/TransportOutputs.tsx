@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { Experiment, Row, TransportMode } from '../types'
 import type { Workspace } from '../hooks/useExperiment'
 import { Modal } from './Common'
+import { stationLabel } from '../services/stationNames'
 
 export function DatasetTransport({s, w}: {s: Experiment; w: Workspace}) {
   const [open, setOpen] = useState(false)
@@ -46,7 +47,7 @@ export function TransportOutputs({s, mode, select}: {s: Experiment; mode: Transp
 export function TransportContext({s, row}: {s: Experiment; row: Row}) {
   const mode = observationMode(s, row)
   const Icon = mode === 'train' ? TrainFront : mode === 'bus' ? BusFront : Layers3
-  const location = ['Transit Line', 'Route', 'Station / Stop'].filter(key => row[key] != null && String(row[key]).trim()).map(key => String(row[key])).join(' / ')
+  const location = ['Transit Line', 'Route', 'Station / Stop'].filter(key => row[key] != null && String(row[key]).trim()).map(key => key === 'Station / Stop' ? stationLabel(row[key]) : String(row[key])).join(' / ')
   return <div className={`transport-context mode-${mode}`}>
     <span className="transport-icon"><Icon size={25} strokeWidth={1.7}/></span>
     <div className="transport-context-copy"><strong>{mode === 'bus' ? 'Bus prediction' : mode === 'train' ? 'Train prediction' : 'Transport prediction'}</strong><span>{location || (mode === 'unspecified' ? 'Transport mode not specified' : 'Selected dataset observation')}</span></div>

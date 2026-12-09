@@ -7,6 +7,7 @@ import { DataTable } from './DataTable'
 import { CorrelationEvidence } from './CorrelationEvidence'
 import { Compare, errorLines, pText, titles } from './SOPSolutions'
 import { StationCondition } from './StationCondition'
+import { stationLabel } from '../services/stationNames'
 
 const fix = (v: number | null | undefined, d = 2) => typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : '—'
 const fence = (v: number) => Number.isInteger(v) ? v.toLocaleString() : v.toFixed(1)
@@ -41,7 +42,7 @@ export function PredictionSOP({s, summary, rows: records}: {s: Experiment; summa
       const v = numeric(row[p.predictor])
       return v === null || (v <= p.upper && v >= p.lower) ? [] : [`${p.predictor}: ${v.toLocaleString()} → ${fence(Math.min(Math.max(v, p.lower), p.upper))}`]
     })
-    return changes.length ? [[shortId(row['Record ID']), text(row['Station / Stop']), <>{changes.map(c => <div key={c}>{c}</div>)}</>,
+    return changes.length ? [[shortId(row['Record ID']), stationLabel(row['Station / Stop']), <>{changes.map(c => <div key={c}>{c}</div>)}</>,
       fix(numeric(row[RAW])), fix(numeric(row[TRAD]))]] : []
   }), [records, sop1])
   const differences = useMemo(() => records.map(row => ({row, t: numeric(row[TRAD]), e: numeric(row[ENH])}))
@@ -51,7 +52,7 @@ export function PredictionSOP({s, summary, rows: records}: {s: Experiment; summa
     setPicked(row)
     requestAnimationFrame(() => breakdown.current?.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}))
   }
-  const where = (row: Row) => [text(row['Station / Stop']), text(row['Day of Week']), text(row['Time of Day'])].filter(Boolean).join(' · ')
+  const where = (row: Row) => [stationLabel(row['Station / Stop']), text(row['Day of Week']), text(row['Time of Day'])].filter(Boolean).join(' · ')
 
   const ev = summary.evaluation && Object.keys(summary.evaluation.arms).length ? summary.evaluation : null
   const n = ev ? ev.rows : rows

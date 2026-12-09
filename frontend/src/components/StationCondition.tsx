@@ -3,6 +3,7 @@ import type { Experiment, Row } from '../types'
 import { CATEGORICAL, LABELS, PREDICTORS } from '../types'
 import { columnHelp } from '../services/presentation'
 import { format } from './Common'
+import { stationLabel } from '../services/stationNames'
 
 const DECISION = 'Requires Researcher Decision'
 const INSUFFICIENT = 'Insufficient Variation for Classification'
@@ -91,7 +92,7 @@ export function StationCondition({s, row, summaryOnly = false, expanded = false}
           : Activity
         return <li key={factor} className={`signal-sev-${factorScore}`}>
           <span className="signal-icon"><Icon size={16} aria-hidden="true"/></span>
-          <span className="signal-copy"><strong>{factor === 'Predicted Waiting Time' ? 'Enhanced MLR predicted wait' : factor}</strong><small>{SEVERITIES[factorScore]} · {format(value, factor === 'Passenger Volume' ? 0 : 2)}{unit(factor) ? ` ${unit(factor)}` : ''}</small></span>
+          <span className="signal-copy"><strong>{factor === 'Predicted Waiting Time' ? 'Enhanced MLR predicted wait' : factor}</strong><small>{SEVERITIES[factorScore]} · {factor === 'Station / Stop' ? stationLabel(value) : format(value, factor === 'Passenger Volume' ? 0 : 2)}{unit(factor) ? ` ${unit(factor)}` : ''}</small></span>
         </li>
       })}</ul>
     </div>}
@@ -121,7 +122,7 @@ export function StationCondition({s, row, summaryOnly = false, expanded = false}
               const rule = factorRule(s, row, factor, severity)
               return <tr key={factor}>
                 <th scope="row"><small className="factor-index">S{i + 1}</small>{factor === 'Predicted Waiting Time' ? 'Enhanced MLR Predicted Waiting Time' : factor}</th>
-                <td className="factor-value">{format(row[factor === 'Predicted Waiting Time' ? 'Enhanced Predicted Waiting Time' : factor], 6)}{unit(factor) && <small>{unit(factor)}</small>}</td>
+                <td className="factor-value">{factor === 'Station / Stop' ? stationLabel(row[factor]) : format(row[factor === 'Predicted Waiting Time' ? 'Enhanced Predicted Waiting Time' : factor], 6)}{unit(factor) && <small>{unit(factor)}</small>}</td>
                 <td className="factor-rule"><span>{rule.condition}</span><small>{rule.source}</small></td>
                 <td><span className={`severity-label severity-${severity ?? 'pending'}`}>{severity == null ? String(row[`${factor} Classification Status`] || DECISION) : SEVERITIES[severity]}</span><strong className="factor-score">{severity ?? '—'}</strong></td>
               </tr>

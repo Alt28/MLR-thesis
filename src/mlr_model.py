@@ -161,6 +161,49 @@ class MLRModels:
         output["Unseen Categories"] = unknown
         return output
 
+    def interaction_breakdown(self, data):
+        """How each interaction term of the Enhanced MLR enters the prediction of one observation.
+
+        For every selected term (and the lower-order parts added under the hierarchy principle) this returns the
+        encoded column that applies to the observation, its value (numerical factors are IQR-capped like in
+        predict() and centered at their training means), the fitted coefficient, and coefficient × value, the
+        minutes that term adds to the Enhanced prediction. A categorical factor at its reference category makes
+        the term zero. Only the first row of `data` is used.
+        """
+        if "Enhanced MLR" not in getattr(self, "models", {}):
+            raise ValueError("Train the Enhanced MLR before viewing its interaction terms.")
+        row = data.iloc[[0]]
+        clipped = self._clip(row)
+        x = self.features.transform(clipped, enhanced=True)
+        model = self.models["Enhanced MLR"]
+        coefficient = dict(zip(model.feature_names_in_, model.coef_))
+        centers = getattr(self.features, "centers", {})
+        numeric = {}
+        for col in centers:
+            raw, used = float(row[col].iloc[0]), float(clipped[col].iloc[0])
+            numeric[col] = {"value": raw, "capped": used if used != raw else None, "center": centers[col],
+                            "centered": used - centers[col]}
+        terms = []
+        for term in self.features.terms:
+            factors = term["factors"]
+            names = [n for n, cols in self.features.interaction_columns.items()
+                     if [c.split("[")[0] for c in cols] == list(factors)]
+            active = [n for n in names if x[n].iloc[0] != 0]
+            category = {f: str(row[f].iloc[0]) for f in factors if f in self.features.categories}
+            reference = {f: self.features.categories[f][0] for f in category if str(self.features.categories[f][0]) == category[f]}
+            column = active[0] if active else None
+            value = float(x[column].iloc[0]) if column else 0.0
+            coef = float(coefficient[column]) if column else None
+            terms.append({"term": " × ".join(factors), "factors": list(factors), "order": term["order"],
+                          "added_for_hierarchy": term["added_for_hierarchy"], "category": category,
+                          "reference": reference, "column": column, "value": value, "coefficient": coef,
+                          "contribution": value * coef if column else 0.0})
+        return {"numeric": numeric, "terms": terms,
+                "total": float(sum(t["contribution"] for t in terms)),
+                "enhanced": float(model.predict(x)[0]),
+                "traditional": float(self.models["Baseline MLR"].predict(self.features.transform(clipped))[0])
+                if "Baseline MLR" in self.models else None}
+
     def coefficients(self):
         result = []
         inference = getattr(self, "inference", {})

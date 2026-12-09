@@ -8,7 +8,9 @@ import { ConditionExplanation } from './ExplainDrawer'
 import { ResearchDetails } from './ResearchDetails'
 import { Condition, station, when } from './PredictionTable'
 import { StationCondition } from './StationCondition'
+import { InteractionBreakdown } from './InteractionBreakdown'
 import { TransportContext, observationMode } from './TransportOutputs'
+import { stationName } from '../services/stationNames'
 
 export interface PredictionDataset {file: File; inspection: DatasetInspection}
 
@@ -44,7 +46,7 @@ export function PredictionResults({s, result}: {s: Experiment; result: Predictio
   const [page, setPage] = useState(0)
 
   const indexed = useMemo(() => result.rows.map((row, index) => ({row, index,
-    text: SEARCHABLE.map(c => row[c] == null ? '' : String(row[c])).join(' ').toLowerCase()})), [result])
+    text: [...SEARCHABLE.map(c => row[c] == null ? '' : String(row[c])), stationName(row['Station / Stop']) ?? ''].join(' ').toLowerCase()})), [result])
   const counts = useMemo(() => {
     const c: Record<string, number> = {All: result.rows.length}
     for (const row of result.rows) { const k = String(row['Overall Station Classification'] ?? ''); c[k] = (c[k] || 0) + 1 }
@@ -160,6 +162,7 @@ function PredictionAnalysis({s, row}: {s: Experiment; row: Row}) {
         <div><dt title={columnHelp['Multi-Factor Station Score']}>Multi-Factor Score</dt><dd>{score === null ? 'Requires Researcher Decision' : `${score.toFixed(2)} / 3`}</dd></div>
       </dl>
       {row['Unseen Categories'] && <p className="decision-note">Some categories were not present in the training data: {String(row['Unseen Categories'])}. Interpret this prediction with care.</p>}
+      <InteractionBreakdown s={s} row={row}/>
     </section>
     <details className="disclosure explain-technical">
       <summary>Technical details (quartiles, coefficients, rule sources)</summary>

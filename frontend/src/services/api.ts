@@ -1,5 +1,5 @@
 import type { LibraryDataset } from './datasetLibrary'
-import type { DatasetInspection, Experiment, ExperimentListItem, PredictionOutput, ResearchConfig, Row, TableResult, TransportMode } from '../types'
+import type { Cell, DatasetInspection, Experiment, ExperimentListItem, PredictionOutput, ResearchConfig, Row, TableResult, TransportMode } from '../types'
 
 export class ApiError extends Error {
   constructor(message: string, public status: number) {super(message)}
@@ -35,12 +35,23 @@ export async function downloadFile(path: string, filename: string): Promise<void
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+/** How the Enhanced MLR's interaction terms enter the prediction of one observation. */
+export interface InteractionTerm {
+  term: string; factors: string[]; order: 'pairwise' | 'higher-order'; added_for_hierarchy: boolean
+  category: Record<string, string>; reference: Record<string, string>
+  column: string | null; value: number; coefficient: number | null; contribution: number
+}
+export interface InteractionBreakdown {
+  numeric: Record<string, {value: number; capped: number | null; center: number; centered: number}>
+  terms: InteractionTerm[]; total: number; enhanced: number; traditional: number | null
+}
 export interface RunMatch {id: string; missing_count: number; missing: Record<string, string[]>}
 
 export const api = {
   file: asset,
   list: () => request<ExperimentListItem[]>('/experiments'),
   get: (id: string) => request<Experiment>(`/experiments/${id}`),
+  interactions: (id: string, values: Record<string, Cell>) => request<InteractionBreakdown>(`/experiments/${id}/interaction-breakdown`, json('POST', {values})),
   status: (id: string) => request<{id: string; status: Experiment['status']; error: string | null; revision: number}>(`/experiments/${id}/status`),
   cloudImport: (provider: 'google' | 'onedrive', url: string) => request<Experiment>('/cloud-import', json('POST', {provider, url})),
   library: () => request<LibraryDataset[]>('/datasets/library'),

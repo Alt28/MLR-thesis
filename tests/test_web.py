@@ -369,3 +369,29 @@ def test_status_endpoint_is_small(web, fixture_data):
     assert status.status_code == 200
     assert status.json() == {"id": state["id"], "status": "ready", "error": None, "revision": state["revision"]}
     assert web.get("/api/experiments/missing/status").status_code == 404
+
+
+def test_interaction_breakdown_matches_the_enhanced_prediction(web, fixture_data):
+    s = upload(web, fixture_data, declare=True)
+    base = f"/api/experiments/{s['id']}"
+    assert web.post(base + "/interaction-breakdown", json={"values": {}}).status_code == 422
+    response = web.post(base + '/analyze', json={'revision': s['revision'], 'approve_interactions': True,
+                                              'retain_remaining': True, 'retain_reason': 'Artificial fixture'})
+    assert response.status_code == 202
+    s = wait_for_job(web, s['id'])
+    session = web.app.state.store.get(s['id'])
+    models = session['result'].models
+    row = session['prepared'].test.iloc[[0]]
+    from src.config import PREDICTORS
+    values = {p: (row[p].iloc[0].item() if hasattr(row[p].iloc[0], 'item') else row[p].iloc[0]) for p in PREDICTORS}
+    body = web.post(base + "/interaction-breakdown", json={"values": values})
+    assert body.status_code == 200, body.text
+    data = body.json()
+    expected = models.predict(row)
+    assert abs(data["enhanced"] - expected["Enhanced Predicted Waiting Time"].iloc[0]) < 1e-9
+    assert abs(data["traditional"] - expected["Baseline Predicted Waiting Time"].iloc[0]) < 1e-9
+    assert abs(data["total"] - sum(t["contribution"] for t in data["terms"])) < 1e-9
+    for t in data["terms"]:  # every listed term is one of the fitted interaction columns, valued like the model sees it
+        if t["column"]:
+            assert t["column"] in models.features.interaction_columns
+            assert abs(t["contribution"] - t["value"] * t["coefficient"]) < 1e-9

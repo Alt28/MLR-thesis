@@ -986,3 +986,12 @@
 .combination-list th[scope=row] {color:var(--text);font-weight:500}
 .combination-list {width:auto !important;min-width:0 !important}
 .combination-list td {min-width:120px}
+
+/* Interaction terms used for one prediction */
+.interaction-breakdown .interaction-inputs dd small {color:var(--muted);margin-left:4px}
+.interaction-table {width:100%}
+.interaction-table th[scope=row] {color:var(--text);font-weight:500}
+.interaction-table th[scope=row] small {display:block;color:var(--muted);font-weight:400;font-size:0.75rem}
+.interaction-table .hierarchy-row th[scope=row], .interaction-table .hierarchy-row td {opacity:0.85}
+.interaction-table .interaction-effect {font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.interaction-table tfoot th, .interaction-table tfoot td {border-top:1px solid var(--border);font-weight:600}

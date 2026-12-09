@@ -1,5 +1,6 @@
 import type { Row } from '../types'
 import { TARGET } from '../types'
+import { stationLabel } from '../services/stationNames'
 
 const num = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : null
 const fixed = (value: unknown, digits = 2) => { const n = num(value); return n === null ? '—' : n.toFixed(digits) }
@@ -21,7 +22,7 @@ export function when(row: Row) {
 }
 
 export function station(row: Row) {
-  return String(row['Station / Stop'] ?? '').replace(/^MTA Subway Complex /, 'Complex ')
+  return stationLabel(row['Station / Stop'])
 }
 
 function Prediction({value, error, better}: {value: unknown; error: unknown; better: boolean}) {

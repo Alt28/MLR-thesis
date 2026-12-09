@@ -94,6 +94,38 @@ def experiment_status(sid: str, request: Request):
         return {"id": sid, "status": s["status"], "error": s.get("error"), "revision": s["revision"]}
 
 
+@router.post("/experiments/{sid}/interaction-breakdown")
+def interaction_breakdown(sid: str, payload: dict, request: Request):
+    """The interaction terms of the saved Enhanced MLR applied to one observation's six predictor values."""
+    import pandas as pd
+    from src.config import NUMERICAL
+    values = payload.get("values") if isinstance(payload, dict) else None
+    if not isinstance(values, dict):
+        raise HTTPException(422, "Send the observation's predictor values.")
+    missing = [p for p in PREDICTORS if values.get(p) in (None, "")]
+    if missing:
+        raise HTTPException(422, "Missing predictor values: " + ", ".join(missing) + ".")
+    row = {}
+    for p in PREDICTORS:
+        if p in NUMERICAL:
+            try:
+                row[p] = float(values[p])
+            except (TypeError, ValueError):
+                raise HTTPException(422, f"{p} must be a number.")
+        else:
+            row[p] = str(values[p])
+    store = request.app.state.store
+    with store.lock:
+        s = store.get(sid)
+        if s.get("result") is None:
+            raise HTTPException(409, "Train both models to view the interaction terms.")
+        models = s["result"].models
+    try:
+        return models.interaction_breakdown(pd.DataFrame([row]))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
 @router.post("/cloud-import", status_code=201)
 async def cloud_import(payload: CloudImportRequest, request: Request):
     from ..services.cloud_import import fetch_dataset
