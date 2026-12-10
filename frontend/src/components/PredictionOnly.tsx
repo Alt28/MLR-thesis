@@ -1,14 +1,13 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, ChevronLeft, ChevronRight, Clock3, Download, Gauge, Search, Table2 } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, Clock3, Download, Search, Table2 } from 'lucide-react'
 import type { Cell, DatasetInspection, Experiment, PredictionOutput, Row } from '../types'
 import { columnHelp, displayValue } from '../services/presentation'
 import { Modal, format } from './Common'
-import { LABELS } from '../types'
-import { ConditionExplanation } from './ExplainDrawer'
+import { TARGET } from '../types'
 import { ResearchDetails } from './ResearchDetails'
 import { Condition, station, when } from './PredictionTable'
 import { StationCondition } from './StationCondition'
-import { InteractionBreakdown } from './InteractionBreakdown'
+import { ObservationSolutions } from './ObservationSolutions'
 import { TransportContext, observationMode } from './TransportOutputs'
 import { stationName } from '../services/stationNames'
 
@@ -61,7 +60,6 @@ export function PredictionResults({s, result}: {s: Experiment; result: Predictio
   const current = Math.min(page, pages - 1)
   const visible = filtered.slice(current * PAGE, current * PAGE + PAGE)
   const row: Row | undefined = result.rows[selected]
-  const enhanced = s.metrics.find(m => m.Model === 'Enhanced MLR')
   const pick = (index: number) => {setSelected(index); setTable(false)}
 
   return <div className={`analysis-results prediction-output output-mode-${row ? observationMode(s, row) : 'unspecified'}`}>
@@ -78,12 +76,6 @@ export function PredictionResults({s, result}: {s: Experiment; result: Predictio
         {row['Enhanced Negative Prediction'] && <p className="result-note">Negative model estimate. See View Details.</p>}
       </section>
       <StationCondition s={s} row={row} summaryOnly/>
-      <section className="accuracy-summary">
-        <div className="result-label"><Gauge size={18} aria-hidden="true"/><h3 title={columnHelp.RMSE}>Enhanced MLR RMSE</h3></div>
-        <p><strong>{minutes(enhanced?.RMSE)}</strong> <span>min</span></p>
-        <small className="accuracy-scope">Typical size of this model's prediction errors, in minutes, measured when it was trained.</small>
-        <small className="accuracy-scope">Across {s.test.toLocaleString()} recorded test observations · these new rows have no recorded waits</small>
-      </section>
     </div>}
     <div className="result-actions">
       <button className="button predictions-trigger" onClick={() => setTable(true)}><Table2 size={16}/>View Predictions<ArrowRight size={15}/></button>
@@ -129,41 +121,22 @@ export function PredictionResults({s, result}: {s: Experiment; result: Predictio
 
 const RAW = 'Traditional Without IQR Control Predicted Waiting Time'
 
-/** Analysis and prediction details for one new observation (no recorded wait, so no error for this row). */
+/** View Details: the selected new observation, then the three solutions. */
 function PredictionAnalysis({s, row}: {s: Experiment; row: Row}) {
-  const score = typeof row['Multi-Factor Station Score'] === 'number' ? row['Multi-Factor Station Score'] as number : null
-  const condition = score === null ? 'Requires Researcher Decision' : String(row['Overall Station Classification'])
   const trad = row['Baseline Predicted Waiting Time'], enh = row['Enhanced Predicted Waiting Time']
-  const gap = typeof trad === 'number' && typeof enh === 'number' ? enh - trad : null
   return <>
-    <section className="prediction-condition-top"><ConditionExplanation s={s} row={row} technical={false}/></section>
-    <section className="plain-summary">
-      <h3>Summary</h3>
-      <p>For observation <strong>{String(row['Record ID'])}</strong>, the Enhanced MLR predicted waiting time is <strong>{minutes(enh)} minutes</strong>, and the station condition is <strong>{condition}</strong>.</p>
-      {row['Enhanced Negative Prediction'] && <p className="decision-note">The model returned a negative estimate, so this is not a usable waiting-time forecast.</p>}
-      <div className="details-tiles">
-        <div><span>Enhanced MLR prediction</span><strong>{minutes(enh)}<small> min</small></strong></div>
-        <div><span>Station condition</span><strong><span className={`condition-pill band-${LABELS.indexOf(condition)}`}>{condition}</span></strong></div>
-        <div><span>Traditional MLR prediction</span><strong>{minutes(trad)}<small> min</small></strong>{gap !== null && <em>{gap >= 0 ? '+' : '−'}{Math.abs(gap).toFixed(2)} min Enhanced vs Traditional</em>}</div>
-      </div>
-      <p>The station condition combines the Enhanced MLR predicted wait with the six transportation factors for this observation.</p>
-    </section>
     <section className="prediction-details">
-      <div className="result-section-heading"><h3>Prediction Details</h3></div>
+      <div className="result-section-heading"><h3>Selected Observation</h3></div>
       <p className="observation-label">Observation <strong>{String(row['Record ID'])}</strong>{s.metadata.map(k => row[k] != null ? <span key={k}>{k}: {String(row[k])}</span> : null)}</p>
       <dl className="prediction-reference">
-        <div><dt>Actual Waiting Time</dt><dd>Not recorded <small>(new observation)</small></dd></div>
+        <div><dt>Actual Waiting Time</dt><dd>{typeof row[TARGET] === 'number' ? <>{minutes(row[TARGET])} <small>min</small></> : <>Not recorded <small>(new observation)</small></>}</dd></div>
         <div><dt title={columnHelp['Baseline Predicted Waiting Time']}>Traditional MLR Prediction</dt><dd>{minutes(trad)} <small>min</small></dd></div>
         <div><dt title={columnHelp['Enhanced Predicted Waiting Time']}>Enhanced MLR Prediction</dt><dd>{minutes(enh)} <small>min</small></dd></div>
       </dl>
-      <dl className="research-facts prediction-errors">
-        {typeof row[RAW] === 'number' && <div><dt>Traditional without IQR control (Arm A)</dt><dd>{minutes(row[RAW])} min</dd></div>}
-        <div><dt title={columnHelp['Overall Station Classification']}>Station Condition</dt><dd><span className={`condition-pill band-${LABELS.indexOf(condition)}`}>{condition}</span></dd></div>
-        <div><dt title={columnHelp['Multi-Factor Station Score']}>Multi-Factor Score</dt><dd>{score === null ? 'Requires Researcher Decision' : `${score.toFixed(2)} / 3`}</dd></div>
-      </dl>
       {row['Unseen Categories'] && <p className="decision-note">Some categories were not present in the training data: {String(row['Unseen Categories'])}. Interpret this prediction with care.</p>}
-      <InteractionBreakdown s={s} row={row}/>
+      {row['Enhanced Negative Prediction'] && <p className="decision-note">The model returned a negative estimate, so this is not a usable waiting-time forecast.</p>}
     </section>
+    <ObservationSolutions s={s} row={row} withoutIqr={row[RAW]}/>
     <details className="disclosure explain-technical">
       <summary>Technical details (quartiles, coefficients, rule sources)</summary>
       <div className="disclosure-body"><StationCondition s={s} row={row} expanded/></div>

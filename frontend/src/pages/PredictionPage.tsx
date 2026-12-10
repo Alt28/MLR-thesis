@@ -136,6 +136,9 @@ export function PredictionPage({w, incoming, consumeIncoming}: {w: Workspace; in
       <div className="workflow-card-heading"><span className="result-section-number">03</span><div><h2 id="prediction-results-title">Prediction results</h2><p>Enhanced MLR waiting time and station condition for each new observation</p></div>{result && <span className="small-badge success">{result.rows.length.toLocaleString()} rows</span>}</div>
       {predicting ? <div className="analysis-loading" role="status"><LoadingBus/><h3>Generating both predictions</h3><p>Your trained models are processing the uploaded observations. Results appear here when ready.</p></div> : (checking || loadingModel) && !result ? <div className="analysis-loading" role="status"><LoadingBus/><h3>{checking ? 'Reading your dataset' : 'Loading the trained models'}</h3><p>{checking ? 'Checking the six predictors in the uploaded file.' : 'Preparing the saved Traditional and Enhanced MLR models.'}</p></div> : result && model && !rejected ? <PredictionResults key={`${result.experiment_id}:${result.model_revision}`} s={model} result={result}/> : <ComparisonEmpty stage="prediction"/>}
     </section>
-    {result?.sop_summary && model && !rejected && !predicting && <PredictionSOP key={`sop:${result.experiment_id}:${result.model_revision}`} s={model} summary={result.sop_summary} rows={result.rows}/>}
+    {result?.sop_summary && model && !rejected && !predicting && <details className="panel sop-dropdown" key={`sop:${result.experiment_id}:${result.model_revision}`}>
+      <summary><strong>SOP 1–3 results</strong><span>Traditional vs Enhanced on all {result.rows.length.toLocaleString()} observations in this file</span></summary>
+      <PredictionSOP s={model} summary={result.sop_summary} rows={result.rows}/>
+    </details>}
   </>
 }

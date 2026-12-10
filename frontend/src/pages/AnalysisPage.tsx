@@ -85,7 +85,10 @@ export function AnalysisPage({w, onPredictionDataset}: {w: Workspace; onPredicti
         : s?.export_ready && s.status !== 'error' ? <AnalysisResults key={`${s.id}:${s.revision}`} s={s}/>
         : <ComparisonEmpty stage="training" error={s?.status === 'error' ? 'The analysis needs attention. Check the message by your dataset and try again.' : undefined}/>}
     </section>
-    <SOPSolutions key={`sop:${s?.id}:${s?.revision}`} s={s} busy={busy} onReview={review}/>
+    {s?.status === 'complete' && <details className="panel sop-dropdown" key={`sop:${s.id}:${s.revision}`}>
+      <summary><strong>SOP 1–3 results</strong><span>Traditional vs Enhanced on all {s.test.toLocaleString()} test observations</span></summary>
+      <SOPSolutions s={s} busy={busy} onReview={review}/>
+    </details>}
     {step === 'confirm' && <ConfirmInteractions w={w} close={() => setStep('')} confirm={() => reviewOrRun(true)}/>}
     {step === 'iqr' && <IQRReview w={w} close={() => setStep('')} proceed={reason => execute(approved, true, reason)}/>}
   </>

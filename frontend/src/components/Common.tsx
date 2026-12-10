@@ -67,5 +67,5 @@ export function Modal({title, children, close, className = '', canClose = true}:
       })
     }
   }, [])
-  return <dialog ref={ref} aria-labelledby={titleId} className={`modal ${className}`} data-closing={closing || undefined} onCancel={e => {e.preventDefault(); requestClose()}} onClick={e => {if (e.target === ref.current) {const box = ref.current.getBoundingClientRect(); if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) requestClose()}}}><div className="modal-heading"><h2 id={titleId}>{title}</h2><button className="icon-button" onClick={requestClose} disabled={!canClose || closing} aria-label="Close dialog"><X size={20}/></button></div>{children}</dialog>
+  return <dialog ref={ref} aria-labelledby={titleId} className={`modal ${className}`} data-closing={closing || undefined} onCancel={e => {if (e.target !== ref.current) return; e.preventDefault(); requestClose()}} onClick={e => {if (e.target === ref.current) {const box = ref.current.getBoundingClientRect(); if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) requestClose()}}}><div className="modal-heading"><h2 id={titleId}>{title}</h2><button className="icon-button" onClick={requestClose} disabled={!canClose || closing} aria-label="Close dialog"><X size={20}/></button></div>{children}</dialog>
 }

@@ -995,3 +995,16 @@
 .interaction-table .hierarchy-row th[scope=row], .interaction-table .hierarchy-row td {opacity:0.85}
 .interaction-table .interaction-effect {font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .interaction-table tfoot th, .interaction-table tfoot td {border-top:1px solid var(--border);font-weight:600}
+
+.research-evidence > summary {color:var(--muted)}
+.research-details-modal .research-details > .prediction-details:first-child {border-top:0;padding-top:0}
+/* SOP 1-3 results, closed until the reader opens them */
+.sop-dropdown {margin-top:24px;padding:0}
+.sop-dropdown > summary {cursor:pointer;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:18px 24px;list-style:none}
+.sop-dropdown > summary::-webkit-details-marker {display:none}
+.sop-dropdown > summary::after {content:"";margin-left:auto;align-self:center;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg)}
+.sop-dropdown[open] > summary::after {transform:rotate(-135deg)}
+.sop-dropdown > summary strong {font-size:1rem}
+.sop-dropdown > summary span {color:var(--muted);font-size:.8125rem}
+.lab-app .sop-dropdown > .sop-solutions {margin:0;padding:8px 24px 24px}
+.research-details-modal .prediction-details > h3 + .section-caption {margin:8px 0 14px}
