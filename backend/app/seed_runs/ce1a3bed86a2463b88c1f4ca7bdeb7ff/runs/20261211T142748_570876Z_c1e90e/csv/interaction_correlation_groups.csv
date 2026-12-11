@@ -1,0 +1,19 @@
+﻿Split by,Group,Observations,"r (Passenger Volume, wait)",Wait change per 100 passengers (min),"r (Vehicle Frequency, wait)","r (Passenger Volume, Vehicle Frequency)"
+All training rows,All,8000,-0.4483,-0.4588,-0.5395,0.7058
+Vehicle Frequency (median 15),Low (≤ 15),4067,-0.3855,-0.7169,-0.6398,0.3843
+Vehicle Frequency (median 15),High (> 15),3933,-0.1497,-0.0958,-0.0906,0.576
+Time of Day,Morning,1579,-0.4474,-0.4474,-0.4946,0.6285
+Time of Day,Midday,1352,-0.1671,-0.1103,-0.3145,0.6753
+Time of Day,Afternoon,1035,-0.1496,-0.0976,-0.2808,0.6757
+Time of Day,Evening,1368,-0.1994,-0.1105,-0.4105,0.6562
+Time of Day,Night,2666,-0.3514,-0.5786,-0.474,0.6752
+Day of Week,Monday,1312,-0.4907,-0.5261,-0.5746,0.6993
+Day of Week,Tuesday,1299,-0.4086,-0.4137,-0.5282,0.7176
+Day of Week,Wednesday,1240,-0.4526,-0.4559,-0.5639,0.726
+Day of Week,Thursday,1251,-0.458,-0.4432,-0.5669,0.7123
+Day of Week,Friday,1022,-0.4773,-0.4534,-0.5688,0.7089
+Day of Week,Saturday,911,-0.3295,-0.3306,-0.3491,0.6468
+Day of Week,Sunday,965,-0.4105,-0.4678,-0.3947,0.6778
+Month of Year,March,2101,-0.4136,-0.4199,-0.5091,0.7003
+Month of Year,July,2962,-0.4662,-0.4646,-0.5572,0.7059
+Month of Year,November,2937,-0.4609,-0.4881,-0.5488,0.7096

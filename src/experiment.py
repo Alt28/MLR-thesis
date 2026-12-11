@@ -130,6 +130,7 @@ def run_experiment(prepared, decisions=None, fitted_models=None):
     warnings.extend(split_warnings(prepared))
     study = controlled_comparison(prepared, train, models)
     warnings.extend("Original-data baseline: " + warning for warning in study["original_model"].warnings)
+    warnings.extend("Interaction terms without IQR: " + warning.replace("Enhanced MLR: ", "") for warning in study["interaction_model"].warnings)
     provenance = getattr(prepared, "provenance", {})
     if provenance.get("status") != "recorded_declared":
         warnings.append(provenance.get("message", "Data source not documented."))

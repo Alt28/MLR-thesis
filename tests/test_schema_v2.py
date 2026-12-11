@@ -234,12 +234,12 @@ def test_template_update_never_erases_observations(tmp_path, fixture_data):
 
 
 @pytest.mark.parametrize('mode', ['bus', 'train'])
-def test_each_mode_can_fit_its_own_three_arms(fixture_data, mode):
+def test_each_mode_can_fit_its_own_arms(fixture_data, mode):
     data = fixture_data.copy()
     data['Transport Mode'] = mode.title()
     config = declared_config(research_notes={'transport_mode': mode}, cv_folds=2, cv_repeats=1)
     result = run_experiment(prepare_experiment(data, config))
     assert set(result.mode_metrics['Transport Mode']) == {mode.title()}
-    assert result.study['metrics'].Arm.tolist() == ['A', 'B', 'C']
+    assert result.study['metrics'].Arm.tolist() == ['A', 'B', 'D', 'C']
     assert result.study['metrics']['Test Rows'].eq(len(result.prepared.test)).all()
     assert result.prepared.config.research_notes['transport_mode'] == mode

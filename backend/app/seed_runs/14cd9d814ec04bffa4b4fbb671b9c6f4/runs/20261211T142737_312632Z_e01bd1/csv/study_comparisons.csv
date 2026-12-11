@@ -1,0 +1,5 @@
+﻿Comparison,Question,MSE reduction,RMSE reduction (min),MAE reduction (min),Outcome for second arm
+A vs B,Effect of IQR control of unusual values,1.9820772898277568,0.26919612744043775,0.1926730105522383,Lower error
+B vs C,Effect of selected interaction terms,1.4922265750276562,0.21699568394237145,0.1558076633784613,Lower error
+A vs C,Combined workflow comparison,3.474303864855413,0.4861918113828092,0.3484806739306996,Lower error
+A vs D,Effect of interaction terms without IQR control,2.5714808194177134,0.3532804961021436,0.22984844023703976,Lower error

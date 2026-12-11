@@ -1,9 +1,0 @@
-﻿Split by,Group,Observations,"r (Passenger Volume, wait)",Wait change per 100 passengers (min),"r (Vehicle Frequency, wait)","r (Passenger Volume, Vehicle Frequency)"
-All training rows,All,8000,-0.449,-0.7528,-0.5777,0.758
-Vehicle Frequency (median 4),Low (≤ 4),4077,-0.2608,-0.7823,-0.6363,0.3641
-Vehicle Frequency (median 4),High (> 4),3923,-0.1779,-0.1956,-0.2096,0.6543
-Time of Day,Morning,1817,-0.4383,-0.6332,-0.5791,0.7492
-Time of Day,Midday,1640,-0.3268,-0.4904,-0.5249,0.773
-Time of Day,Afternoon,1222,-0.343,-0.5122,-0.5377,0.7155
-Time of Day,Evening,1639,-0.3678,-0.5666,-0.5458,0.7268
-Time of Day,Night,1682,-0.3181,-1.2477,-0.4958,0.7408

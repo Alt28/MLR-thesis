@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, ChevronLeft, ChevronRight, Clock3, Download, Search, Table2 } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, Clock3, Download, Info, Search, Table2 } from 'lucide-react'
 import type { Cell, DatasetInspection, Experiment, PredictionOutput, Row } from '../types'
-import { columnHelp, displayValue } from '../services/presentation'
+import { columnHelp, columnLabel, displayValue } from '../services/presentation'
 import { Modal, format } from './Common'
 import { TARGET } from '../types'
 import { ResearchDetails } from './ResearchDetails'
 import { Condition, station, when } from './PredictionTable'
 import { StationCondition } from './StationCondition'
 import { ObservationSolutions } from './ObservationSolutions'
+import { ENHANCED, OverallAccuracy, TRADITIONAL, WaitComparison } from './ModelComparison'
 import { TransportContext, observationMode } from './TransportOutputs'
 import { stationName } from '../services/stationNames'
 
@@ -20,8 +21,8 @@ function csvCell(value: Cell) {
 }
 
 function downloadCsv(result: PredictionOutput) {
-  const columns = ['Actual Waiting Time', ...result.columns]
-  const content = [columns, ...result.rows.map(row => columns.map(column => row[column]))]
+  const columns = [TARGET, ...result.columns.filter(column => column !== TARGET)]
+  const content = [columns.map(columnLabel), ...result.rows.map(row => columns.map(column => row[column]))]
     .map(row => row.map(csvCell).join(',')).join('\r\n')
   const url = URL.createObjectURL(new Blob(['﻿', content], {type: 'text/csv;charset=utf-8'}))
   const link = document.createElement('a')
@@ -35,6 +36,7 @@ const PAGE = 15
 const CONDITIONS = ['All', 'Normal Operation', 'Minor Delay', 'Moderate Delay', 'Severe Delay']
 const SEARCHABLE = ['Record ID', 'Station / Stop', 'Time of Day', 'Day of Week', 'Month of Year', 'Observation Hour Local', 'Overall Station Classification']
 const minutes = (value: Cell | unknown) => typeof value === 'number' && Number.isFinite(value) ? value.toFixed(2) : '—'
+const offBy = (row: Row, column: string) => typeof row[TARGET] === 'number' && typeof row[column] === 'number' ? Math.abs((row[TARGET] as number) - (row[column] as number)) : null
 
 /** Main prediction output: one selected observation in the same card as the Training page, with the table and details on demand. */
 export function PredictionResults({s, result}: {s: Experiment; result: PredictionOutput}) {
@@ -60,6 +62,8 @@ export function PredictionResults({s, result}: {s: Experiment; result: Predictio
   const current = Math.min(page, pages - 1)
   const visible = filtered.slice(current * PAGE, current * PAGE + PAGE)
   const row: Row | undefined = result.rows[selected]
+  const evaluation = result.sop_summary?.evaluation
+  const hasActual = result.rows.some(item => typeof item[TARGET] === 'number')
   const pick = (index: number) => {setSelected(index); setTable(false)}
 
   return <div className={`analysis-results prediction-output output-mode-${row ? observationMode(s, row) : 'unspecified'}`}>
@@ -72,11 +76,14 @@ export function PredictionResults({s, result}: {s: Experiment; result: Predictio
       <section className="prediction-section primary-prediction">
         <div className="result-label"><Clock3 size={18} aria-hidden="true"/><h3 title={columnHelp['Enhanced Predicted Waiting Time']}>Enhanced MLR Predicted Waiting Time</h3></div>
         <div className="primary-wait"><strong>{minutes(row['Enhanced Predicted Waiting Time'])}</strong><small>min</small></div>
-        <p className="result-observation">Enhanced MLR estimate for this observation · Traditional MLR: {minutes(row['Baseline Predicted Waiting Time'])} min</p>
+        <p className="result-observation">Enhanced MLR estimate for this observation</p>
+        <WaitComparison row={row}/>
         {row['Enhanced Negative Prediction'] && <p className="result-note">Negative model estimate. See View Details.</p>}
       </section>
       <StationCondition s={s} row={row} summaryOnly/>
     </div>}
+    {evaluation ? <OverallAccuracy traditional={evaluation.arms.A} enhanced={evaluation.arms.C} rows={evaluation.rows} what="observations in this file"/>
+      : <p className="overall-accuracy no-basis"><Info size={16} aria-hidden="true"/><span><b>No actual waits in this file.</b> Both predictions are shown, but there is no basis to check which one is closer. Use a file with Actual Waiting Time to check them.</span></p>}
     <div className="result-actions">
       <button className="button predictions-trigger" onClick={() => setTable(true)}><Table2 size={16}/>View Predictions<ArrowRight size={15}/></button>
       <ResearchDetails s={s}>{row && <PredictionAnalysis s={s} row={row}/>}</ResearchDetails>
@@ -84,20 +91,20 @@ export function PredictionResults({s, result}: {s: Experiment; result: Predictio
     </div>
 
     {table && <Modal title="Prediction results" close={() => setTable(false)} className="wide-modal predictions-modal"><div className="modal-body">
-      <p className="section-caption">Traditional MLR and Enhanced MLR are each model's predicted waiting time, in minutes. The station condition comes from the Enhanced prediction and the six factors. Choose <strong>Select</strong> to show an observation in the main result.</p>
+      <p className="section-caption">Traditional MLR and Enhanced MLR are each model's predicted waiting time, in minutes.{hasActual && ' “Off by” is the distance from the actual wait.'} The station condition comes from the Enhanced prediction and the six factors. Choose <strong>Select</strong> to show an observation in the main result.</p>
       <div className="forecast-toolbar">
         <label className="search"><Search size={16}/><input aria-label="Search predictions" placeholder="Search station, day, month, time or ID…" value={query} onChange={e => {setQuery(e.target.value); setPage(0)}}/></label>
         <div className="forecast-filters" role="group" aria-label="Filter by station condition">{CONDITIONS.filter(c => c === 'All' || counts[c]).map(c =>
           <button key={c} type="button" className={`forecast-chip${condition === c ? ' active' : ''}`} aria-pressed={condition === c} onClick={() => {setCondition(c); setPage(0)}}>
             {c === 'All' ? 'All' : c.replace(' Operation', '')}<span>{(counts[c] || 0).toLocaleString()}</span></button>)}</div>
       </div>
-      <div className="table-scroll" tabIndex={0} aria-label="Scroll forecast comparison"><table aria-label="Prediction-only results" className="prediction-table forecast-table">
-        <colgroup><col style={{width: '36%'}}/><col style={{width: '14%'}}/><col style={{width: '14%'}}/><col style={{width: '24%'}}/><col style={{width: '12%'}}/></colgroup>
-        <thead><tr><th>Observation</th><th className="num" title={columnHelp['Baseline Predicted Waiting Time']}>Traditional (min)</th><th className="num" title={columnHelp['Enhanced Predicted Waiting Time']}>Enhanced (min)</th><th>Station condition</th><th><span className="visually-hidden">Select</span></th></tr></thead>
+      <div className="table-scroll" tabIndex={0} aria-label="Scroll forecast comparison"><table aria-label="Prediction-only results" className={`prediction-table forecast-table${hasActual ? ' with-actual' : ''}`}>
+        <colgroup><col style={{width: hasActual ? '28%' : '36%'}}/>{hasActual && <col style={{width: '12%'}}/>}<col style={{width: '14%'}}/><col style={{width: '14%'}}/><col style={{width: '24%'}}/><col style={{width: '12%'}}/></colgroup>
+        <thead><tr><th>Observation</th>{hasActual && <th className="num" title={columnHelp[TARGET]}>Actual (min)</th>}<th className="num" title={columnHelp[TRADITIONAL]}>Traditional (min)</th><th className="num" title={columnHelp['Enhanced Predicted Waiting Time']}>Enhanced (min)</th><th>Station condition</th><th><span className="visually-hidden">Select</span></th></tr></thead>
         <tbody>{visible.map(({row: item, index}) => { const id = String(item['Record ID'] ?? ''); return <tr key={id || index} className={index === selected ? 'selected' : ''}>
           <td><div className="pt-obs"><code title={id}>{id.length > 18 ? `${id.slice(0, 16)}…` : id}</code><strong>{station(item)}</strong><small>{when(item)}</small></div></td>
-          <td className="num pt-trad" data-label="Traditional"><div className="pt-prediction"><strong>{minutes(item['Baseline Predicted Waiting Time'])}</strong></div></td>
-          <td className="num pt-enh" data-label="Enhanced"><div className="pt-prediction"><strong>{minutes(item['Enhanced Predicted Waiting Time'])}</strong></div></td>
+          {hasActual && <td className="num pt-act" data-label="Actual"><strong className="pt-actual">{minutes(item[TARGET])}</strong></td>}
+          {([[TRADITIONAL, ENHANCED, 'pt-trad', 'Traditional'], [ENHANCED, TRADITIONAL, 'pt-enh', 'Enhanced']] as const).map(([column, other, name, label]) => { const off = offBy(item, column), otherOff = offBy(item, other); return <td key={name} className={`num ${name}`} data-label={label}><div className={`pt-prediction${off !== null && otherOff !== null && off < otherOff ? ' better' : ''}`}><strong>{minutes(item[column])}</strong>{off !== null && <small>off by {off.toFixed(2)}</small>}</div></td> })}
           <td className="pt-cond"><Condition label={item['Overall Station Classification']} score={item['Multi-Factor Station Score']}/></td>
           <td className="pt-action"><button type="button" className="text-button" aria-label={`Select ${id}`} onClick={() => pick(index)}>Select <span aria-hidden>↗</span></button></td>
         </tr>})}</tbody>
@@ -119,24 +126,22 @@ export function PredictionResults({s, result}: {s: Experiment; result: Predictio
   </div>
 }
 
-const RAW = 'Traditional Without IQR Control Predicted Waiting Time'
-
 /** View Details: the selected new observation, then the three solutions. */
 function PredictionAnalysis({s, row}: {s: Experiment; row: Row}) {
-  const trad = row['Baseline Predicted Waiting Time'], enh = row['Enhanced Predicted Waiting Time']
+  const trad = row[TRADITIONAL], enh = row[ENHANCED]
   return <>
     <section className="prediction-details">
       <div className="result-section-heading"><h3>Selected Observation</h3></div>
       <p className="observation-label">Observation <strong>{String(row['Record ID'])}</strong>{s.metadata.map(k => row[k] != null ? <span key={k}>{k}: {String(row[k])}</span> : null)}</p>
       <dl className="prediction-reference">
         <div><dt>Actual Waiting Time</dt><dd>{typeof row[TARGET] === 'number' ? <>{minutes(row[TARGET])} <small>min</small></> : <>Not recorded <small>(new observation)</small></>}</dd></div>
-        <div><dt title={columnHelp['Baseline Predicted Waiting Time']}>Traditional MLR Prediction</dt><dd>{minutes(trad)} <small>min</small></dd></div>
+        <div><dt title={columnHelp[TRADITIONAL]}>Traditional MLR Prediction</dt><dd>{minutes(trad)} <small>min</small></dd></div>
         <div><dt title={columnHelp['Enhanced Predicted Waiting Time']}>Enhanced MLR Prediction</dt><dd>{minutes(enh)} <small>min</small></dd></div>
       </dl>
       {row['Unseen Categories'] && <p className="decision-note">Some categories were not present in the training data: {String(row['Unseen Categories'])}. Interpret this prediction with care.</p>}
       {row['Enhanced Negative Prediction'] && <p className="decision-note">The model returned a negative estimate, so this is not a usable waiting-time forecast.</p>}
     </section>
-    <ObservationSolutions s={s} row={row} withoutIqr={row[RAW]}/>
+    <ObservationSolutions s={s} row={row}/>
     <details className="disclosure explain-technical">
       <summary>Technical details (quartiles, coefficients, rule sources)</summary>
       <div className="disclosure-body"><StationCondition s={s} row={row} expanded/></div>

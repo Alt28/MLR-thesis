@@ -9,11 +9,13 @@ import platform
 import uuid
 import joblib
 import pandas as pd
-from .config import ROW_ID
+from .config import ROW_ID, TARGET
 from .visualization import save_figures
 from .irregularity_detection import review_bundle
 from .interaction_terms import interaction_specification
 from .interaction_screening import correlation_evidence
+from .research_protocol import STUDY_ARMS, TRADITIONAL_WAIT, labeled_metrics, with_traditional
+from .validation import condition_comparison
 
 VALIDATION_TABLES = ("vif", "heldout_significance", "cv_summary", "cv_significance", "cv_folds",
                      "classification_agreement", "classification_confusion", "classification_comparison")
@@ -40,12 +42,13 @@ def result_tables(result):
     split = pd.DataFrame({ROW_ID: list(prepared.training.index) + list(prepared.test.index),
                           "Partition": ["training"] * len(prepared.training) + ["test"] * len(prepared.test)})
     split["Used for Training"] = split[ROW_ID].isin(result.training.index)
-    split["Used for Original Training (A)"] = split.Partition.eq("training")
+    split["Used for Original Training (A/D)"] = split.Partition.eq("training")
     split["Used for IQR-controlled Training (B/C)"] = split["Used for Training"]
     flags = prepared.flags.merge(result.audit, on=ROW_ID, how="left")
     coefficients = result.models.coefficients()
+    study = getattr(result, "study", {})
     tables = {
-        "predictions": result.predictions,
+        "predictions": with_traditional(result.predictions, study),
         "metrics": result.metrics,
         "mode_metrics": result.mode_metrics,
         "station_summary": result.station_summary,
@@ -79,16 +82,22 @@ def result_tables(result):
             result.training, [*prepared.config.pairwise_interactions, *prepared.config.higher_order_interactions])
     except (KeyError, ValueError, TypeError):  # a dataset without both numerical predictors has no matrix to show
         pass
-    study = getattr(result, "study", {})
     if study:
         original_coefficients = study["original_model"].coefficients().copy()
-        original_coefficients["Model"] = "A: Traditional MLR - original training data"
-        tables.update(study_metrics=study["metrics"], study_comparisons=study["comparisons"],
+        original_coefficients["Model"] = f"A: {STUDY_ARMS['A']}"
+        tables.update(study_metrics=labeled_metrics(study["metrics"]), study_comparisons=study["comparisons"],
                       study_predictions=study["predictions"], original_coefficients=original_coefficients,
                       original_model_checks=pd.DataFrame(study["original_model"].diagnostics))
-        try:  # SOP 3: how many test observations get each condition from the Traditional and the Enhanced prediction
+        tables["closeness_summary"], tables["closeness_by_observation"] = closeness_tables(prepared, study)
+        if "interaction_model" in study:  # SOP 2 on its own (arm D): no IQR-controlled data in any of these
+            only = study["interaction_model"].coefficients().copy()
+            only["Model"] = f"D: {STUDY_ARMS['D']}"
+            tables["interaction_only_coefficients"] = only
+            if isinstance(study.get("interaction_only_screening"), pd.DataFrame):
+                tables["interaction_only_screening"] = study["interaction_only_screening"]
+        try:  # SOP 3: conditions from the Traditional (arm A) and the Enhanced (arm C) prediction
             label = "Overall Station Classification"
-            traditional = result.classifier.classify(prepared.test, study["predictions"]["B Predicted Wait"])[label].astype(str)
+            traditional = result.classifier.classify(prepared.test, study["predictions"]["A Predicted Wait"])[label].astype(str)
             enhanced = result.predictions[label].astype(str)
             order = ["Normal Operation", "Minor Delay", "Moderate Delay", "Severe Delay", "Requires Researcher Decision"]
             shown = [c for c in order if (traditional == c).any() or (enhanced == c).any()]
@@ -102,6 +111,10 @@ def result_tables(result):
     for name in VALIDATION_TABLES:
         if isinstance(validation.get(name), pd.DataFrame):
             tables[name] = validation[name]
+    if study and "classification_comparison" in tables:
+        # Recomputed so runs saved before arm A became the Traditional column show the same comparison.
+        tables["classification_comparison"] = condition_comparison(
+            result.classifier, prepared.test, study["predictions"], validation["classification_agreement"])
     provenance = getattr(prepared, "provenance", {})
     if provenance:
         tables["source_notes"] = pd.DataFrame(provenance.get("workbook_notes", []))
@@ -113,6 +126,27 @@ def result_tables(result):
             *[{"Field": k, "Value": v} for k, v in provenance.get("researcher_notes", {}).items()],
         ])
     return tables
+
+
+def closeness_tables(prepared, study):
+    """How close the Traditional (arm A) and Enhanced (arm C) predictions are to the recorded waits.
+
+    Returns the overall comparison and the per-observation table it is counted from. A tie means both
+    predictions miss the actual wait by the same amount.
+    """
+    p = study["predictions"]
+    actual, first, second = p[TARGET], p["A Predicted Wait"], p["C Predicted Wait"]
+    a, c = (first - actual).abs(), (second - actual).abs()
+    wins = int((a < c).sum()), int((c < a).sum())
+    overall = pd.DataFrame([{"Measure": f"Observations where this model is closer (of {len(p)})",
+                             "Traditional MLR": wins[0], "Enhanced MLR": wins[1],
+                             "Better": "Tie" if wins[0] == wins[1] else "Enhanced" if wins[1] > wins[0] else "Traditional"}])
+    context = [column for column in ("Station / Stop", "Time of Day", "Day of Week", "Month of Year") if column in prepared.test]
+    rows = pd.concat([p[[ROW_ID]], prepared.test.loc[p.index, context]], axis=1)
+    rows = rows.assign(**{TARGET: actual, TRADITIONAL_WAIT: first, "Traditional Off By (min)": a,
+                          "Enhanced Predicted Waiting Time": second, "Enhanced Off By (min)": c})
+    rows.insert(1, "Closer Model", ["Enhanced" if y < x else "Traditional" if x < y else "Tie" for x, y in zip(a, c)])
+    return overall, rows
 
 
 def methodology_report(result, manifest):
@@ -208,13 +242,14 @@ def methodology_report(result, manifest):
 
     text += ["## 5. Experiment arms and evaluation", ""]
     if study:
-        text += ["- " + f"Arm {arm}: {name}" for arm, name in study["metadata"]["arms"].items()]
+        text += ["- " + f"Arm {arm}: {name}" for arm, name in STUDY_ARMS.items()]
         text += [
             f"- All arms are scored on the same {len(prepared.test)} test observations.",
-            block(study["metrics"]), block(study["comparisons"]),
+            block(labeled_metrics(study["metrics"])), block(study["comparisons"]),
         ]
     text += [
-        "- Main reported comparison (Traditional vs Enhanced MLR on reviewed training rows):",
+        "- Main reported comparison: Traditional MLR (Arm A) vs Enhanced MLR (Arm C). The table below isolates the interaction "
+        "terms: \"Baseline MLR\" is Arm B (MLR + IQR, no interaction terms), not the Traditional MLR.",
         block(result.metrics), block(result.comparison),
         f"- Conclusion recorded for this run: {result.conclusion}",
         "- Error = actual − predicted. MSE, RMSE, and MAE use raw predictions, including negative values. "
@@ -370,13 +405,13 @@ def export_experiment(result, output_root="outputs"):
         }),
         "comparison_conclusion": result.conclusion, "warnings": result.warnings,
     }
-    joblib.dump({"original_baseline": study.get("original_model"), "models": result.models, "classifier": result.classifier, "config": config, "manifest": manifest}, directory / "models.joblib")
+    joblib.dump({"original_baseline": study.get("original_model"), "interaction_only": study.get("interaction_model"), "models": result.models, "classifier": result.classifier, "config": config, "manifest": manifest}, directory / "models.joblib")
     manifest["figures"] = save_figures(result, directory / "figures")
     (directory / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     summary = "# MLR experiment\n\n" + result.conclusion + "\n\n" + result.metrics.to_string(index=False)
     summary += "\n\n## Interpretation\n\nThis conclusion applies only to this held-out split. Classification uses reviewed-training numerical thresholds and explicitly approved category mappings; constant factors remain unresolved. These are descriptive decision-support rules, not independently validated station conditions. Both models use identical reviewed training rows.\n"
     if study:
-        summary += "\n\n## Controlled comparisons\n\n" + study["metrics"].to_string(index=False)
+        summary += "\n\n## Controlled comparisons\n\n" + labeled_metrics(study["metrics"]).to_string(index=False)
         summary += "\n\n" + study["comparisons"].to_string(index=False)
         summary += "\n\nA vs B examines the IQR control of unusual values; B vs C examines interactions; A vs C examines the combined workflow. Positive reductions mean lower error for the second arm. If training records are unchanged, no review benefit is demonstrated.\n"
     if "heldout_significance" in validation:

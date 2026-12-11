@@ -5,6 +5,9 @@ from matplotlib.figure import Figure
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from .config import TARGET, LABELS, ROW_ID
 
+# The stored "Baseline" columns are arm B: the additive model after the IQR control.
+MODEL_NAMES = {"Baseline": "MLR + IQR", "Enhanced": "Enhanced MLR"}
+
 BLUE = "#2563a6"
 TEAL = "#0b877c"
 
@@ -35,7 +38,7 @@ def _build_figures(result, dark):
     p = result.predictions
     blue, teal = ("#8dacf0", "#72d9b7") if dark else (BLUE, TEAL)
     for prefix, color in [("Baseline", blue), ("Enhanced", teal)]:
-        figure, ax = new_chart(f"Actual vs {prefix} MLR predicted wait", "Actual waiting time (minutes)", "Raw predicted waiting time (minutes)")
+        figure, ax = new_chart(f"Actual vs {MODEL_NAMES[prefix]} predicted wait", "Actual waiting time (minutes)", "Raw predicted waiting time (minutes)")
         y = p[f"{prefix} Predicted Waiting Time"]
         ax.scatter(p[TARGET], y, color=color, alpha=.7, s=27)
         lo, hi = min(p[TARGET].min(), y.min()), max(p[TARGET].max(), y.max())
@@ -44,14 +47,23 @@ def _build_figures(result, dark):
         ax.legend(frameon=False)
         yield f"actual_vs_{prefix.lower()}", figure
     for prefix, color in [("Baseline", blue), ("Enhanced", teal)]:
-        figure, ax = new_chart(f"Residuals vs {prefix} MLR predicted wait", "Raw predicted waiting time (minutes)", "Residual: actual − predicted (minutes)")
+        figure, ax = new_chart(f"Residuals vs {MODEL_NAMES[prefix]} predicted wait", "Raw predicted waiting time (minutes)", "Residual: actual − predicted (minutes)")
         ax.scatter(p[f"{prefix} Predicted Waiting Time"], p[f"{prefix} Error (actual - predicted)"], color=color, alpha=.7, s=27)
         ax.axhline(0, color="#777777", linestyle="--", label="Zero residual")
         ax.legend(frameon=False)
         yield f"residuals_{prefix.lower()}", figure
     for metric, unit in [("MSE", "minutes squared"), ("RMSE", "minutes")]:
         figure, ax = new_chart(f"Held-out {metric} comparison", ylabel=f"{metric} ({unit})")
-        bars = ax.bar(result.metrics.Model, result.metrics[metric], color=[blue, teal], width=.55)
+        study = getattr(result, "study", {}) or {}
+        if study:  # Traditional (A), Solution 1 alone (B), Solution 2 alone (D), both solutions (C)
+            labels = {"A": "Traditional MLR", "B": "MLR + IQR", "D": "MLR + Interaction\nTerms", "C": "Enhanced MLR"}
+            shades = {"A": "#9aa5b1" if dark else "#7b8794", "B": blue, "D": "#a58bd6" if dark else "#7a5bb5", "C": teal}
+            scores = study["metrics"].set_index("Arm")[metric]
+            arms = [arm for arm in labels if arm in scores]
+            names, values, colors = [labels[arm] for arm in arms], scores.loc[arms], [shades[arm] for arm in arms]
+        else:
+            names, values, colors = ["MLR + IQR", "Enhanced MLR"], result.metrics[metric], [blue, teal]
+        bars = ax.bar(names, values, color=colors, width=.55)
         ax.bar_label(bars, fmt="%.4g", padding=4)
         ax.margins(y=.18)
         yield metric.lower(), figure
@@ -67,7 +79,7 @@ def _build_figures(result, dark):
     if folds is not None and len(folds):
         figure, ax = new_chart(f"Cross-validation MSE across {len(folds)} folds (IQR-controlled training data)", ylabel="Validation MSE (minutes squared)")
         boxes = ax.boxplot([folds["Baseline MSE"], folds["Enhanced MSE"]], patch_artist=True, widths=.5)
-        ax.set_xticks([1, 2], ["Traditional (Baseline) MLR", "Enhanced MLR"])
+        ax.set_xticks([1, 2], ["MLR + IQR (no interactions)", "Enhanced MLR"])
         for box, color in zip(boxes["boxes"], [blue, teal]):
             box.set(facecolor=color, alpha=.55)
         yield "cv_mse", figure

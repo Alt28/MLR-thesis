@@ -201,7 +201,7 @@ class MLRModels:
         return {"numeric": numeric, "terms": terms,
                 "total": float(sum(t["contribution"] for t in terms)),
                 "enhanced": float(model.predict(x)[0]),
-                "traditional": float(self.models["Baseline MLR"].predict(self.features.transform(clipped))[0])
+                "without_interactions": float(self.models["Baseline MLR"].predict(self.features.transform(clipped))[0])
                 if "Baseline MLR" in self.models else None}
 
     def coefficients(self):

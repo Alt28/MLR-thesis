@@ -76,7 +76,7 @@ function CombinationMatrix({rows}: {rows: Row[]}) {
           title={`${rowF} × ${colF}: ${v === null ? 'not fitted (Station / Stop has hundreds of categories)' : `cross-validated MSE ${num(row?.['CV MSE'])?.toFixed(3)}, ${label} lower than the additive model`}`}>{label}</td>
       })}</tr>)}</tbody>
     </table></div>
-    <p className="section-caption">Each cell is the percentage by which adding that one pair lowers the 5-fold cross-validated MSE of the additive Traditional MLR on the IQR-controlled training rows (higher is better; a minus sign means the pair made it worse). Every pair is scored the same way, so the cells can be compared directly. The outlined cell is the selected pair.</p>
+    <p className="section-caption">Each cell is the percentage by which adding that one pair lowers the 5-fold cross-validated MSE of the MLR + IQR model (no interaction terms) on the IQR-controlled training rows (higher is better; a minus sign means the pair made it worse). Every pair is scored the same way, so the cells can be compared directly. The outlined cell is the selected pair.</p>
     {fittedTriples.length > 0 && <>
       <h3>Every three-way combination, compared with the same measure</h3>
       <div className="table-scroll"><table className="combination-matrix combination-list" aria-label="Reduction in cross-validated error for every three-way combination">

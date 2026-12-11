@@ -63,7 +63,7 @@ def test_run_exports_statistical_checks(tmp_path, fixture_data):
     result = run_experiment(prepare_experiment(fixture_data, ResearchConfig(cv_folds=4, cv_repeats=3, **UNITS)))
     validation = result.validation
     assert len(validation["cv_folds"]) == 12
-    assert set(validation["heldout_significance"].Comparison) == {"B vs C", "A vs B", "A vs C"}
+    assert set(validation["heldout_significance"].Comparison) == {"B vs C", "A vs B", "A vs C", "A vs D"}
     assert {"MAE", "R2"} <= set(result.metrics.columns)
     coefficients = result.models.coefficients()
     assert coefficients.loc[coefficients.Model.eq("Baseline MLR"), "Std. Error"].notna().all()

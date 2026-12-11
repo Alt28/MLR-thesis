@@ -112,10 +112,10 @@ export function PredictionPage({w, incoming, consumeIncoming}: {w: Workspace; in
   const inputWorkspace = {...w, experiment: null, busy, error, setError, operation: checking ? 'upload' as const : null}
   return <>
     <WorkflowHeading stage="prediction" current={result ? 3 : dataset ? 2 : 1}/>
-    <div className="prediction-explainer"><GitBranch size={19}/><p><strong>Predict new observations, and test the models when their actual waits are known.</strong> Leave Actual Waiting Time blank to predict only. Fill it on every row and the page also scores the Traditional and Enhanced MLR on the same rows. The recorded waits are never used by either model.</p></div>
+    <div className="prediction-explainer"><GitBranch size={19}/><p><strong>Use new observations with a recorded Actual Waiting Time, so there is a basis for checking.</strong> Both models predict first without seeing the actual waits; the page then compares the Traditional and Enhanced predictions with them. A blank column still works, but only to predict.</p></div>
     <div className="workflow-grid">
       <section className="panel workflow-data" aria-labelledby="prediction-data-title">
-        <div className="workflow-card-heading"><span className="heading-icon"><Database size={19}/></span><div><h2 id="prediction-data-title">New observations</h2><p>Actual Waiting Time: blank to predict, filled to also test</p></div><span className="small-badge">01</span></div>
+        <div className="workflow-card-heading"><span className="heading-icon"><Database size={19}/></span><div><h2 id="prediction-data-title">New observations</h2><p>With Actual Waiting Time, so both models can be checked</p></div><span className="small-badge">01</span></div>
         <DatasetInput w={inputWorkspace} context="prediction" predictionDataset={dataset} rejected={rejected} upload={upload} usePrevious={() => {setRejected(''); setError(''); setWrongPage(false)}}/>
         {wrongPage && <a className="button small" href="#/training">Go to Training<ArrowRight size={15}/></a>}
         {error && !rejected && <p className="inline-error" role="alert">{error}</p>}
@@ -133,7 +133,7 @@ export function PredictionPage({w, incoming, consumeIncoming}: {w: Workspace; in
       </section>
     </div>
     <section ref={resultPanel} className="panel workflow-results" aria-labelledby="prediction-results-title" aria-busy={predicting}>
-      <div className="workflow-card-heading"><span className="result-section-number">03</span><div><h2 id="prediction-results-title">Prediction results</h2><p>Enhanced MLR waiting time and station condition for each new observation</p></div>{result && <span className="small-badge success">{result.rows.length.toLocaleString()} rows</span>}</div>
+      <div className="workflow-card-heading"><span className="result-section-number">03</span><div><h2 id="prediction-results-title">Prediction results</h2><p>Actual wait, Traditional MLR and Enhanced MLR for each new observation</p></div>{result && <span className="small-badge success">{result.rows.length.toLocaleString()} rows</span>}</div>
       {predicting ? <div className="analysis-loading" role="status"><LoadingBus/><h3>Generating both predictions</h3><p>Your trained models are processing the uploaded observations. Results appear here when ready.</p></div> : (checking || loadingModel) && !result ? <div className="analysis-loading" role="status"><LoadingBus/><h3>{checking ? 'Reading your dataset' : 'Loading the trained models'}</h3><p>{checking ? 'Checking the six predictors in the uploaded file.' : 'Preparing the saved Traditional and Enhanced MLR models.'}</p></div> : result && model && !rejected ? <PredictionResults key={`${result.experiment_id}:${result.model_revision}`} s={model} result={result}/> : <ComparisonEmpty stage="prediction"/>}
     </section>
     {result?.sop_summary && model && !rejected && !predicting && <details className="panel sop-dropdown" key={`sop:${result.experiment_id}:${result.model_revision}`}>

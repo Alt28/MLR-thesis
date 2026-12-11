@@ -173,12 +173,25 @@ def classification_agreement(classifier, test, predicted_classification):
     return summary, confusion
 
 
+def condition_comparison(classifier, test, study_predictions, enhanced_agreement):
+    """SOP 3: the same seven-factor rules applied to the Traditional (arm A) and Enhanced (arm C) predictions,
+    each compared with the condition obtained from the actual wait. The Traditional MLR itself outputs minutes only."""
+    traditional = classifier.classify(test, study_predictions["A Predicted Wait"])
+    trad_summary, _ = classification_agreement(classifier, test, traditional)
+    enh = enhanced_agreement.set_index("Measure")["Value"]
+    trad = trad_summary.set_index("Measure")["Value"]
+    keep = ["Exact agreement (%)", "Agreement within one condition level (%)", "Cohen's kappa", "Linear-weighted Cohen's kappa", "Waiting-time factor agreement (%)"]
+    return pd.DataFrame([{"Measure": m, "Traditional MLR": trad.get(m), "Enhanced MLR": enh.get(m)} for m in keep])
+
+
 def validation_report(prepared, training, models, classifier, predictions, study):
     """Every statistical check of one run; failures are recorded instead of stopping the experiment."""
     report, notes = {}, []
-    pairs = [("B", "C", "Effect of selected interaction terms", "B Predicted Wait", "C Predicted Wait"),
+    pairs = [("B", "C", "Effect of selected interaction terms after IQR control", "B Predicted Wait", "C Predicted Wait"),
              ("A", "B", "Effect of IQR control of unusual values", "A Predicted Wait", "B Predicted Wait"),
              ("A", "C", "Combined workflow comparison", "A Predicted Wait", "C Predicted Wait")]
+    if "D Predicted Wait" in study["predictions"]:
+        pairs.append(("A", "D", "Effect of interaction terms without IQR control", "A Predicted Wait", "D Predicted Wait"))
     report["heldout_significance"] = paired_error_tests(study["predictions"][TARGET], study["predictions"], pairs)
     try:
         folds, summary, test, metadata = cross_validate(training, prepared.config)
@@ -187,16 +200,9 @@ def validation_report(prepared, training, models, classifier, predictions, study
         notes.append(f"Cross-validation unavailable: {exc}")
     report["classification_agreement"], report["classification_confusion"] = classification_agreement(
         classifier, prepared.test, predictions)
-    # SOP 3 comparison: the same seven-factor rules applied to the Traditional (arm B) and Enhanced (arm C) predictions,
-    # each compared with the condition obtained from the actual wait.
     try:
-        traditional = classifier.classify(prepared.test, study["predictions"]["B Predicted Wait"])
-        trad_summary, _ = classification_agreement(classifier, prepared.test, traditional)
-        enh = report["classification_agreement"].set_index("Measure")["Value"]
-        trad = trad_summary.set_index("Measure")["Value"]
-        keep = ["Exact agreement (%)", "Agreement within one condition level (%)", "Cohen's kappa", "Linear-weighted Cohen's kappa", "Waiting-time factor agreement (%)"]
-        report["classification_comparison"] = pd.DataFrame(
-            [{"Measure": m, "Traditional MLR": trad.get(m), "Enhanced MLR": enh.get(m)} for m in keep])
+        report["classification_comparison"] = condition_comparison(
+            classifier, prepared.test, study["predictions"], report["classification_agreement"])
     except Exception as exc:  # reported, never fatal
         notes.append(f"Traditional-vs-Enhanced classification comparison unavailable: {exc}")
     report["vif"] = models.vif_table()

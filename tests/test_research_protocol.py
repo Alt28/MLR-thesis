@@ -11,8 +11,8 @@ from src.research_protocol import source_declarations
 def test_no_review_change_does_not_claim_iqr_improvement(fixture_data):
     result = run_experiment(prepare_experiment(fixture_data, ResearchConfig(iqr_treatment="review")))
     study = result.study
-    assert study["metrics"].Arm.tolist() == ["A", "B", "C"]
-    assert study["metrics"]["Test Rows"].tolist() == [16, 16, 16]
+    assert study["metrics"].Arm.tolist() == ["A", "B", "D", "C"]
+    assert study["metrics"]["Test Rows"].tolist() == [16, 16, 16, 16]
     np.testing.assert_allclose(study["predictions"]["A Predicted Wait"], study["predictions"]["B Predicted Wait"])
     assert not study["metadata"]["review_changed_training_data"]
     assert "not demonstrated" in study["comparisons"].iloc[0]["Outcome for second arm"]
@@ -49,11 +49,11 @@ def test_review_changes_only_reviewed_arms_and_keeps_identical_test(fixture_data
     after = run_experiment(prepared, {rid: {"action": "exclude", "reason": "Deliberate artificial recording error"}})
     a, b = before.study, after.study
     pd.testing.assert_frame_equal(a["original_model"].coefficients(), b["original_model"].coefficients())
-    assert b["metrics"]["Training Rows"].tolist() == [64, 63, 63]
+    assert b["metrics"]["Training Rows"].tolist() == [64, 63, 64, 63]
     assert b["metadata"]["test_record_ids"] == list(prepared.test.index)
     assert rid not in b["metadata"]["test_record_ids"]
     assert not np.allclose(a["predictions"]["B Predicted Wait"], b["predictions"]["B Predicted Wait"])
-    for arm in "ABC":
+    for arm in "ABDC":
         mse = np.mean((prepared.test[TARGET] - b["predictions"][f"{arm} Predicted Wait"]) ** 2)
         assert b["metrics"].set_index("Arm").loc[arm, "MSE"] == pytest.approx(mse)
     difference = b["comparisons"].iloc[0]

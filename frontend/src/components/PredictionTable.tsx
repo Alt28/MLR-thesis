@@ -50,21 +50,21 @@ export function PredictionRows({rows, onRow, actionLabel}: {rows: Row[]; onRow?:
     <thead><tr>
       <th>Observation</th>
       <th className="num" title="Recorded waiting time, minutes">Actual (min)</th>
-      <th className="num" title="Traditional MLR prediction, minutes">Traditional (min)</th>
-      <th className="num" title="Enhanced MLR prediction, minutes">Enhanced (min)</th>
+      <th className="num" title="Traditional MLR prediction, minutes (no IQR control, no interaction terms)">Traditional (min)</th>
+      <th className="num" title="Enhanced MLR prediction, minutes (IQR control + interaction terms)">Enhanced (min)</th>
       <th title="Model whose prediction is closer to the actual wait">Closer model</th>
       <th title="Seven-factor station condition and Multi-Factor Score (0–3)">Station condition</th>
       {onRow && <th><span className="visually-hidden">Details</span></th>}
     </tr></thead>
     <tbody>{rows.map((row, i) => {
       const id = String(row['Record ID'] ?? '')
-      const base = num(row['Baseline Error (actual - predicted)'])
+      const base = num(row['Traditional Error (actual - predicted)'])
       const enh = num(row['Enhanced Error (actual - predicted)'])
       const closer = base === null || enh === null ? null : Math.abs(enh) < Math.abs(base) ? 'Enhanced' : Math.abs(base) < Math.abs(enh) ? 'Traditional' : 'Tie'
       return <tr key={id || i}>
         <td><div className="pt-obs"><code title={id}>{id.length > 16 ? `${id.slice(0, 14)}…` : id}</code><strong>{station(row)}</strong><small>{when(row)}</small></div></td>
         <td className="num"><strong className="pt-actual">{fixed(row[TARGET])}</strong></td>
-        <td className="num"><Prediction value={row['Baseline Predicted Waiting Time']} error={base} better={closer === 'Traditional'}/></td>
+        <td className="num"><Prediction value={row['Traditional Predicted Waiting Time']} error={base} better={closer === 'Traditional'}/></td>
         <td className="num"><Prediction value={row['Enhanced Predicted Waiting Time']} error={enh} better={closer === 'Enhanced'}/></td>
         <td>{closer && <span className={`pt-closer ${closer.toLowerCase()}`}>{closer}</span>}</td>
         <td><Condition label={row['Overall Station Classification']} score={row['Multi-Factor Station Score']}/></td>

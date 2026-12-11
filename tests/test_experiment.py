@@ -37,7 +37,7 @@ def test_complete_export(tmp_path, fixture_data):
     protocol = json.loads((directory / "research_protocol.json").read_text(encoding="utf-8"))
     assert protocol["test_record_ids"] == list(prepared.test.index)
     assert (directory / "data_provenance.json").exists()
-    assert pd.read_csv(directory / "csv" / "study_metrics.csv").Arm.tolist() == ["A", "B", "C"]
+    assert pd.read_csv(directory / "csv" / "study_metrics.csv").Arm.tolist() == ["A", "B", "D", "C"]
     assert "study_comparisons" in pd.ExcelFile(directory / "experiment.xlsx").sheet_names
     pd.testing.assert_frame_equal(restored.classify(prepared.test, result.predictions["Enhanced Predicted Waiting Time"]),
                                   result.classifier.classify(prepared.test, result.predictions["Enhanced Predicted Waiting Time"]))

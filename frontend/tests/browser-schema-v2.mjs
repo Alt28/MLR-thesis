@@ -15,7 +15,7 @@ await mkdir(screenshots, {recursive:true})
 const python = path.join(root, process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python')
 const url = 'http://127.0.0.1:8766'
 const server = spawn(python, ['main.py','web','--no-browser','--port','8766'], {
-  cwd:root, env:{...process.env,MLR_STORAGE_DIR:path.join(temporary,'state'),MLR_DATASET_LIBRARY_DIR:path.join(temporary,'library')}, windowsHide:true,
+  cwd:root, env:{...process.env,MLR_STORAGE_DIR:path.join(temporary,'state'),MLR_DATASET_LIBRARY_DIR:path.join(temporary,'library'),MLR_SEED_RUNS:'0'}, windowsHide:true,
 })
 let browser, page, logs = ''
 server.stdout.on('data', data=>logs+=data)
@@ -85,7 +85,7 @@ try {
   assert.equal(await page.getByLabel('Confirm prediction input availability').count(),0)
   await page.getByRole('button',{name:'Dataset Library',exact:true}).click()
   await page.getByRole('button',{name:'Import QA Train predictors',exact:true}).click()
-  await page.getByText('6/6 predictors detected',{exact:true}).waitFor()
+  await page.getByText('6/6 predictors, no actual waits',{exact:true}).waitFor()
   await until(async()=>await page.getByRole('dialog').count()===0,'train library closes')
   assert.equal(await page.getByLabel('Prediction dataset mode').inputValue(),'train')
   await page.getByText(/No trained Train model is available for these six predictors/).waitFor()
@@ -96,7 +96,7 @@ try {
   assert.ok(await action().isDisabled())
   assert.equal((await (await page.request.get(url+'/api/experiments')).json()).length,0)
   await upload(blank)
-  await page.getByText('6/6 predictors detected',{exact:true}).waitFor()
+  await page.getByText('6/6 predictors, no actual waits',{exact:true}).waitFor()
   await page.getByLabel('Prediction dataset preview').waitFor()
   assert.ok(await action().isDisabled())
   assert.equal((await (await page.request.get(url+'/api/experiments')).json()).length,0)
@@ -131,8 +131,16 @@ try {
   assert.equal(saved.config.classification_approved,false)
   assert.equal(saved.config.category_scoring,'automatic')
   assert.equal(Object.values(saved.distribution).reduce((a,b)=>a+b,0),saved.test)
-  assert.deepEqual(saved.study_metrics.map(row=>row.Arm),['A','B','C'])
+  assert.deepEqual(saved.study_metrics.map(row=>row.Arm),['A','B','D','C'])
   assert.ok(saved.study_metrics.every(row=>row['Test Rows']===saved.test))
+  // The main card: the Traditional MLR value is arm A (no IQR control), and the overall line uses every test row.
+  const first=(await (await page.request.get(`${url}/api/experiments/${saved.id}/tables/predictions?limit=1`)).json()).rows[0]
+  const armA=(await (await page.request.get(`${url}/api/experiments/${saved.id}/tables/study_predictions?limit=1`)).json()).rows[0]
+  assert.equal(first['Traditional Predicted Waiting Time'],armA['A Predicted Wait'])
+  assert.ok((await current().locator('.wait-comparison').innerText()).includes(armA['A Predicted Wait'].toFixed(2)))
+  assert.match(await current().locator('.overall-accuracy').innerText(),/Traditional [\d.]+ → Enhanced [\d.]+ min/)
+  await page.locator('summary:visible',{hasText:'SOP 1–3 results'}).click()
+  assert.doesNotMatch(await page.locator('.sop-compare-list:visible').innerText(),/Traditional MLR · with IQR/)
   for(let i=1;i<=3;i++) {
     await page.getByRole('button',{name:`View SOP ${i} evidence`,exact:true}).click()
     if(i===3) {
@@ -151,13 +159,15 @@ try {
   await action().click()
   await page.locator('.prediction-output').waitFor()
   assert.equal(JSON.stringify((await state()).metrics),before)
-  // The only accuracy shown is the saved model's training-test RMSE, labelled as such; nothing is computed for blank targets.
-  assert.match(await current().locator('.accuracy-summary').innerText(),/recorded test observations[\s\S]*no recorded waits/)
+  // Nothing is scored for blank targets; the page says there is no basis for checking.
+  assert.match(await current().locator('.overall-accuracy').innerText(),/No actual waits in this file/)
   await current().getByRole('button',{name:'View Predictions'}).click()
   await page.getByRole('table',{name:'Prediction-only results'}).waitFor()
   await page.getByRole('button',{name:/^Select /}).first().click()
   await current().getByRole('button',{name:'View Details'}).click()
   await page.getByRole('heading',{name:'Why this condition?'}).waitFor()
+  const sop2=page.locator('.prediction-details').filter({has:page.getByRole('heading',{name:'SOP 2: interaction terms'})})
+  assert.match((await sop2.innerText()),/Traditional MLR \(no IQR, no interaction terms\)[\s\S]*MLR \+ Interaction Terms \(Solution 2, no IQR\)/)
   await page.keyboard.press('Escape')
   const downloadEvent=page.waitForEvent('download')
   await page.getByRole('button',{name:'Download Results'}).click()
@@ -175,15 +185,19 @@ try {
   await navigate('Test & Predict')
   await current().locator('.prediction-output').waitFor()
   await current().locator('.dataset-file-card').getByText(path.basename(blank),{exact:true}).waitFor()
-  // A labeled upload on Prediction never silently trains or overwrites a model.
+  // A file with actual waits on Test & Predict scores the models; it never silently trains or overwrites one.
   const experimentCount=(await (await page.request.get(url+'/api/experiments')).json()).length
   await current().getByLabel('Upload transportation dataset').setInputFiles(training)
-  await current().getByRole('alert').getByText(/This file contains recorded Actual Waiting Time/).waitFor()
+  await current().getByText('6/6 predictors + actual waits',{exact:true}).waitFor()
   assert.equal((await (await page.request.get(url+'/api/experiments')).json()).length,experimentCount)
   assert.equal(JSON.stringify((await state()).metrics),before)
-  await current().getByRole('button',{name:'Use the previous valid dataset'}).click()
+  await page.getByLabel('Confirm prediction input availability').check()
+  await until(()=>action().isEnabled(),'compatible model selected for the file with actual waits')
   await action().click()
   await current().locator('.prediction-output').waitFor()
+  assert.match(await current().locator('.overall-accuracy').innerText(),/observations in this file/)
+  assert.match(await current().locator('.wait-comparison').innerText(),/recorded[\s\S]*off by/)
+  assert.equal(JSON.stringify((await state()).metrics),before)
 
   await page.setViewportSize({width:390,height:844})
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile page fits viewport')
@@ -230,6 +244,7 @@ try {
   await until(()=>page.getByRole('button',{name:'View Predictions',exact:true}).isEnabled(),'training prediction row ready')
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}))
   await page.screenshot({path:path.join(screenshots,'training-results.png'),fullPage:true,animations:'disabled'})
+  await page.locator('summary:visible',{hasText:'SOP 1–3 results'}).click()
   await page.getByRole('button',{name:'View SOP 3 evidence',exact:true}).click()
   await dialog().getByRole('table',{name:'Classification factors'}).waitFor()
   await dialog().screenshot({path:path.join(screenshots,'sop3-approved-test.png')})

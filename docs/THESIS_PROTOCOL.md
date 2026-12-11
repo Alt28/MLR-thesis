@@ -10,8 +10,8 @@ Split before fitting IQR bounds, categorical references, centering means, models
 
 ## Three SOPs
 
-- SOP 1 screens numerical training fields with IQR and records human retain/correct/exclude decisions. Never delete valid extremes just to reduce error. Arm A uses original training rows; B uses reviewed rows with the same additive specification.
-- SOP 2 compares B with C on identical reviewed training rows and the same held-out observations. C adds only selected interaction blocks. Keep main effects and hierarchy. Pairwise candidates are volume x frequency, volume x time, frequency x time, and volume x weekday. The default selects only volume x frequency; no higher-order term is selected automatically.
+- SOP 1 screens numerical training fields with IQR and records human retain/correct/exclude decisions. Never delete valid extremes just to reduce error. Arm A, the Traditional MLR, uses original training rows without IQR control; B (MLR + IQR) uses reviewed rows with the same additive specification.
+- SOP 2 compares the Traditional MLR (A) with MLR + Interaction Terms (D) on the original training rows, without IQR control, and the same held-out observations. C, the Enhanced MLR, has both the IQR control and the interaction terms. Keep main effects and hierarchy. Pairwise candidates are volume x frequency, volume x time, frequency x time, and volume x weekday. The default selects only volume x frequency; no higher-order term is selected automatically.
 - SOP 3 retains seven factors but leaves station/calendar mappings unscored until a documented revised framework is explicitly approved. See [classification rules](CLASSIFICATION_RULES.md). Do not interpret prediction accuracy as independent validation of station severity.
 
 ## Evaluation and reporting

@@ -18,7 +18,8 @@ from src.mlr_model import MLRModels
 from src.evaluation import metrics
 from src.transport_metadata import transport_labels, transport_summary
 from src.dataset_units import documented_units
-from src.export import export_experiment, result_tables
+from src.export import export_experiment, result_tables, spreadsheet_safe
+from src.research_protocol import INTERACTION_WAIT, TRADITIONAL_WAIT, labeled_metrics
 
 
 def now():
@@ -32,9 +33,6 @@ def records(frame):
 # Recorded for flagged training observations the researcher did not individually correct or exclude.
 DEFAULT_RETAIN_REASON = ("Retained by default: the value comes from the recorded source data and no correction or "
                          "exclusion was recorded; an IQR flag alone is not treated as a data error.")
-
-
-WITHOUT_IQR = "Traditional Without IQR Control Predicted Waiting Time"
 
 
 def category_lists(result):
@@ -263,7 +261,7 @@ class ExperimentStore:
                     classification_version=CLASSIFICATION_VERSION, classification_stale=classification_stale,
                     classification_rules=classifier.rule_metadata,
                     transport=transport_summary(p), provenance=getattr(p, "provenance", {}), study_available=bool(study),
-                    study_metrics=records(study["metrics"]) if study else [],
+                    study_metrics=records(labeled_metrics(study["metrics"])) if study else [],
                     study_comparisons=records(study["comparisons"]) if study else [],
                     mode_metrics=records(combined.mode_metrics) if combined is not None else [],
                     station_aggregation=combined.station_aggregation if combined is not None else {
@@ -298,8 +296,8 @@ class ExperimentStore:
                 tables["diagnostics"] = pd.DataFrame([d for m in s["partials"].values() for d in m.diagnostics])
             if s["result"] is not None:
                 tables.update(result_tables(s["result"]))
-                output = s["result"].predictions
-                tables["classification"] = output[[c for c in output.columns if c not in ("Baseline Error (actual - predicted)", "Enhanced Error (actual - predicted)")]]
+                output = tables["predictions"]
+                tables["classification"] = output[[c for c in output.columns if not c.endswith("Error (actual - predicted)")]]
             cache["tables"] = tables
             return self._page(s, tables, name, search, offset, limit, transport_mode)
 
@@ -337,18 +335,21 @@ class ExperimentStore:
         if keep.sum() < 2:
             return result
         y = actual[keep]
-        columns = {"A": WITHOUT_IQR, "B": "Baseline Predicted Waiting Time", "C": "Enhanced Predicted Waiting Time"}
+        columns = {"A": TRADITIONAL_WAIT, "B": "Baseline Predicted Waiting Time",
+                   "D": INTERACTION_WAIT, "C": "Enhanced Predicted Waiting Time"}
         columns = {arm: col for arm, col in columns.items() if col in predictions}
         result["arms"] = {arm: metrics(y, predictions.loc[keep, col]) for arm, col in columns.items()}
         from src.validation import paired_error_tests, classification_agreement
-        pairs = [(a, b, "", columns[a], columns[b]) for a, b in (("A", "B"), ("B", "C")) if a in columns and b in columns]
+        pairs = [(a, b, "", columns[a], columns[b]) for a, b in (("A", "B"), ("A", "D"), ("B", "C"), ("A", "C")) if a in columns and b in columns]
         tests = paired_error_tests(y, predictions.loc[keep], pairs)
         for row in tests.to_dict("records"):
             p_value = row.get("p-value")
             result["tests"].setdefault(row["Comparison"], {})[row["Test"]] = None if p_value is None or pd.isna(p_value) else float(p_value)
         classifier = s["result"].classifier
         scored = data.loc[keep].assign(**{TARGET: y})
-        for name, col in (("traditional", columns["B"]), ("enhanced", columns["C"])):
+        for name, col in (("traditional", columns.get("A")), ("enhanced", columns["C"])):
+            if col is None:
+                continue
             try:
                 labels = classifier.classify(scored, predictions.loc[keep, col])
                 summary, _ = classification_agreement(classifier, scored, labels)
@@ -376,41 +377,46 @@ class ExperimentStore:
             above, below = int((values > high).sum()), int((values < low).sum())
             sop1.append({"predictor": col, "lower": float(low), "upper": float(high),
                          "above": above, "below": below, "max_value": float(values.max()) if n else None})
-        trad = predictions["Baseline Predicted Waiting Time"].astype(float)
+        with_iqr = predictions["Baseline Predicted Waiting Time"].astype(float)  # Arm B: MLR + IQR
+        trad = predictions[TRADITIONAL_WAIT].astype(float) if TRADITIONAL_WAIT in predictions else None  # Arm A
         enh = predictions["Enhanced Predicted Waiting Time"].astype(float)
         waits = None
-        if WITHOUT_IQR in predictions:
+        if trad is not None:
             # SOP 1: Traditional MLR fitted on the original training data with inputs as entered (Arm A)
-            # against Traditional MLR fitted on IQR-controlled data with capped inputs (Arm B).
-            a = predictions[WITHOUT_IQR].astype(float)
+            # against the same additive model fitted on IQR-controlled data with capped inputs (Arm B).
+            a, b = trad, with_iqr
             mask = pd.Series(False, index=data.index)
             for col, (low, high) in bounds.items():
                 if col in data:
                     values = pd.to_numeric(data[col], errors="coerce")
                     mask |= (values > high) | (values < low)
-            change = (trad - a).abs()
-            waits = {"without_mean": float(a.mean()), "with_mean": float(trad.mean()),
-                     "without_min": float(a.min()), "with_min": float(trad.min()),
-                     "without_max": float(a.max()), "with_max": float(trad.max()),
+            change = (b - a).abs()
+            waits = {"without_mean": float(a.mean()), "with_mean": float(b.mean()),
+                     "without_min": float(a.min()), "with_min": float(b.min()),
+                     "without_max": float(a.max()), "with_max": float(b.max()),
                      "capped_rows": int(mask.sum()),
                      "without_capped_mean": float(a[mask].mean()) if mask.any() else None,
-                     "with_capped_mean": float(trad[mask].mean()) if mask.any() else None,
+                     "with_capped_mean": float(b[mask].mean()) if mask.any() else None,
                      "mean_abs_change": float(change.mean()), "max_abs_change": float(change.max())}
-        diff = (enh - trad).abs()
-        sop2 = {"traditional_mean": float(trad.mean()), "enhanced_mean": float(enh.mean()),
-                "traditional_min": float(trad.min()), "enhanced_min": float(enh.min()),
-                "traditional_max": float(trad.max()), "enhanced_max": float(enh.max()),
-                "mean_abs_difference": float(diff.mean()), "max_abs_difference": float(diff.max()),
-                "share_over_one_minute": float((diff > 1).mean() * 100)}
-        sop3 = {"enhanced_counts": {}, "traditional_counts": {}, "same_condition_pct": None}
+        # SOP 2: the Traditional MLR (Arm A) against the same model with interaction terms (Arm D); no IQR control in either.
+        sop2 = None
+        if trad is not None and INTERACTION_WAIT in predictions:
+            only = predictions[INTERACTION_WAIT].astype(float)
+            diff = (only - trad).abs()
+            sop2 = {"traditional_mean": float(trad.mean()), "interaction_mean": float(only.mean()),
+                    "mean_abs_difference": float(diff.mean()), "max_abs_difference": float(diff.max()),
+                    "share_over_one_minute": float((diff > 1).mean() * 100)}
+        # SOP 3: the Traditional MLR gives minutes only; the conditions come from the Enhanced prediction and the six factors.
+        sop3 = {"enhanced_counts": {}, "same_condition_pct": None,
+                "traditional_mean": float(trad.mean()) if trad is not None else None}
         label = "Overall Station Classification"
         if label in classified:
             enh_label = classified[label].astype(str)
             sop3["enhanced_counts"] = {str(k): int(v) for k, v in enh_label.value_counts().items()}
             try:
-                trad_label = s["result"].classifier.classify(data, trad)[label].astype(str)
-                sop3["traditional_counts"] = {str(k): int(v) for k, v in trad_label.value_counts().items()}
-                sop3["same_condition_pct"] = float((trad_label == enh_label).mean() * 100)
+                if trad is not None:
+                    trad_label = s["result"].classifier.classify(data, trad)[label].astype(str)
+                    sop3["same_condition_pct"] = float((trad_label == enh_label).mean() * 100)
             except Exception:  # the comparison is informative only; never block the predictions
                 pass
         return {"rows": n, "sop1": sop1, "sop1_waits": waits, "sop2": sop2, "sop3": sop3}
@@ -439,9 +445,12 @@ class ExperimentStore:
             if "Transport Mode" not in data:
                 data["Transport Mode"] = mode.title()
             predictions = s["result"].models.predict(data, strict_categories=True)
-            original = (getattr(s["result"], "study", None) or {}).get("original_model")
-            if original is not None:  # Arm A: no IQR control, inputs used as entered
-                predictions.insert(0, WITHOUT_IQR, original.predict(data)["Baseline Predicted Waiting Time"])
+            study = getattr(s["result"], "study", None) or {}
+            original, interaction_only = study.get("original_model"), study.get("interaction_model")
+            if original is not None:  # Arm A, the Traditional MLR: no IQR control, inputs used as entered
+                predictions.insert(0, TRADITIONAL_WAIT, original.predict(data)["Baseline Predicted Waiting Time"])
+            if interaction_only is not None:  # Arm D: the Traditional MLR plus interaction terms, also without IQR control
+                predictions.insert(1, INTERACTION_WAIT, interaction_only.predict(data)["Enhanced Predicted Waiting Time"])
             classified = s["result"].classifier.classify(
                 data, predictions["Enhanced Predicted Waiting Time"])
             originals = data.copy()
@@ -593,6 +602,8 @@ class ExperimentStore:
             allowed = result_tables(s["result"])
             if name not in allowed: raise HTTPException(404, "Table not found.")
             path = directory / "csv" / f"{name}.csv"
+            if not path.is_file() and path.parent.is_dir():  # a table added after this run was exported
+                spreadsheet_safe(allowed[name]).to_csv(path, index=False, encoding="utf-8-sig")
         else:
             filenames = {"excel": "experiment.xlsx", "bundle": "experiment-bundle.zip", "config": "config.json",
                          "reviews": "review_decisions.json", "methodology": "METHODOLOGY.md"}

@@ -38,7 +38,8 @@
     "recordLabel": "observations",
     "kind": "collected",
     "purpose": "prediction",
-    "note": "The same 200 NYC bus stop-hours as the 200-row prediction test, not in the training file, with their recorded Actual Waiting Time. Test & Predict predicts them with both models and scores the Traditional and Enhanced MLR on the same rows; the recorded waits are never used by either model. Use with the 10,000-row model."
+    "note": "The same 200 NYC bus stop-hours as the 200-row prediction test, not in the training file, with their recorded Actual Waiting Time. Test & Predict predicts them with both models and scores the Traditional and Enhanced MLR on the same rows; the recorded waits are never used by either model. Use with the 10,000-row model.",
+    "has_actual": true
   },
   {
     "id": "nyc_bus_prediction_set_100",
@@ -51,6 +52,18 @@
     "note": "100 NYC bus stop-hours not in the training file or the 200-row prediction test, from stations used to fit both the 2,000-row and the 10,000-row models (works with either), with Actual Waiting Time left blank for Test & Predict. The real waits are in data/samples/NYC_BUS_PREDICTION_SET_100_answers.csv."
   },
   {
+    "id": "nyc_bus_prediction_set_100_with_actual",
+    "title": "NYC Bus - PREDICTION SET (100 rows, with actual waits)",
+    "mode": "Bus",
+    "filename": "NYC_BUS_PREDICTION_SET_100_WITH_ACTUAL.csv",
+    "records": 100,
+    "recordLabel": "observations",
+    "kind": "collected",
+    "purpose": "prediction",
+    "note": "The same 100 NYC bus stop-hours as the 100-row prediction set, not in the training file, with their recorded Actual Waiting Time as the basis for checking. The recorded waits are never used by either model.",
+    "has_actual": true
+  },
+  {
     "id": "nyc_bus_prediction_set_50",
     "title": "NYC Bus - PREDICTION SET (50 rows, blank waits)",
     "mode": "Bus",
@@ -59,6 +72,18 @@
     "recordLabel": "observations",
     "kind": "collected",
     "note": "50 NYC bus stop-hours not in the training file or the 200-row prediction test, from stations used to fit both the 2,000-row and the 10,000-row models (works with either), with Actual Waiting Time left blank for Test & Predict. The real waits are in data/samples/NYC_BUS_PREDICTION_SET_50_answers.csv."
+  },
+  {
+    "id": "nyc_bus_prediction_set_50_with_actual",
+    "title": "NYC Bus - PREDICTION SET (50 rows, with actual waits)",
+    "mode": "Bus",
+    "filename": "NYC_BUS_PREDICTION_SET_50_WITH_ACTUAL.csv",
+    "records": 50,
+    "recordLabel": "observations",
+    "kind": "collected",
+    "purpose": "prediction",
+    "note": "The same 50 NYC bus stop-hours as the 50-row prediction set, not in the training file, with their recorded Actual Waiting Time as the basis for checking. The recorded waits are never used by either model.",
+    "has_actual": true
   },
   {
     "id": "train_nyc_headway_waits-training",
@@ -99,7 +124,8 @@
     "recordLabel": "observations",
     "kind": "collected",
     "purpose": "prediction",
-    "note": "The same 200 NYC train station-hours as the 200-row prediction test, not in the training file, with their recorded Actual Waiting Time. Test & Predict predicts them with both models and scores the Traditional and Enhanced MLR on the same rows; the recorded waits are never used by either model. Use with the 10,000-row model."
+    "note": "The same 200 NYC train station-hours as the 200-row prediction test, not in the training file, with their recorded Actual Waiting Time. Test & Predict predicts them with both models and scores the Traditional and Enhanced MLR on the same rows; the recorded waits are never used by either model. Use with the 10,000-row model.",
+    "has_actual": true
   },
   {
     "id": "nyc_train_prediction_set_100",
@@ -112,6 +138,18 @@
     "note": "100 NYC station-hours not in the training file or the 200-row prediction test, from stations used to fit both the 2,000-row and the 10,000-row models (works with either), with Actual Waiting Time left blank for Test & Predict. The real waits are in data/samples/NYC_TRAIN_PREDICTION_SET_100_answers.csv."
   },
   {
+    "id": "nyc_train_prediction_set_100_with_actual",
+    "title": "NYC Train - PREDICTION SET (100 rows, with actual waits)",
+    "mode": "Train",
+    "filename": "NYC_TRAIN_PREDICTION_SET_100_WITH_ACTUAL.csv",
+    "records": 100,
+    "recordLabel": "observations",
+    "kind": "collected",
+    "purpose": "prediction",
+    "note": "The same 100 NYC train station-hours as the 100-row prediction set, not in the training file, with their recorded Actual Waiting Time as the basis for checking. The recorded waits are never used by either model.",
+    "has_actual": true
+  },
+  {
     "id": "nyc_train_prediction_set_50",
     "title": "NYC Train - PREDICTION SET (50 rows, blank waits)",
     "mode": "Train",
@@ -120,6 +158,18 @@
     "recordLabel": "observations",
     "kind": "collected",
     "note": "50 NYC station-hours not in the training file or the 200-row prediction test, from stations used to fit both the 2,000-row and the 10,000-row models (works with either), with Actual Waiting Time left blank for Test & Predict. The real waits are in data/samples/NYC_TRAIN_PREDICTION_SET_50_answers.csv."
+  },
+  {
+    "id": "nyc_train_prediction_set_50_with_actual",
+    "title": "NYC Train - PREDICTION SET (50 rows, with actual waits)",
+    "mode": "Train",
+    "filename": "NYC_TRAIN_PREDICTION_SET_50_WITH_ACTUAL.csv",
+    "records": 50,
+    "recordLabel": "observations",
+    "kind": "collected",
+    "purpose": "prediction",
+    "note": "The same 50 NYC train station-hours as the 50-row prediction set, not in the training file, with their recorded Actual Waiting Time as the basis for checking. The recorded waits are never used by either model.",
+    "has_actual": true
   },
   {
     "id": "train_nyc_complex-0",

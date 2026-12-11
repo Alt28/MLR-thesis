@@ -43,7 +43,9 @@ export interface InteractionTerm {
 }
 export interface InteractionBreakdown {
   numeric: Record<string, {value: number; capped: number | null; center: number; centered: number}>
-  terms: InteractionTerm[]; total: number; enhanced: number; traditional: number | null
+  terms: InteractionTerm[]; total: number; enhanced: number; without_interactions: number | null
+  /** SOP 2 on its own: interaction terms without IQR control. Null for runs saved before this model existed. */
+  interaction_only?: InteractionBreakdown | null
 }
 export interface RunMatch {id: string; missing_count: number; missing: Record<string, string[]>}
 

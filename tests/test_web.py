@@ -141,7 +141,7 @@ def test_complete_web_workflow(web, fixture_data):
     assert station_rows["total"] == 3
     assert sum(row["Test Records"] for row in station_rows["rows"]) == s["test"]
     assert web.get(base + "/download/csv?table=mode_metrics").status_code == 200
-    assert s["study_available"] and len(s["study_metrics"]) == 3
+    assert s["study_available"] and len(s["study_metrics"]) == 4
     bus = web.get(base + "/tables/predictions?transport_mode=bus").json()
     train = web.get(base + "/tables/predictions?transport_mode=train").json()
     assert bus["total"] == s["transport"]["test_counts"]["bus"]
@@ -184,7 +184,7 @@ def test_complete_web_workflow(web, fixture_data):
     assert summary["rows"] == len(labeled) and {p["predictor"] for p in summary["sop1"]} <= {"Passenger Volume", "Vehicle Frequency"}
     waits = summary["sop1_waits"]
     assert waits is not None and waits["capped_rows"] >= 0 and waits["mean_abs_change"] >= 0
-    assert "Traditional Without IQR Control Predicted Waiting Time" in forecast.json()["columns"]
+    assert "Traditional Predicted Waiting Time" in forecast.json()["columns"]
     assert summary["sop2"]["mean_abs_difference"] >= 0 and sum(summary["sop3"]["enhanced_counts"].values()) == len(labeled)
     assert summary["sop3"]["same_condition_pct"] is None or 0 <= summary["sop3"]["same_condition_pct"] <= 100
     denied = web.post(base + "/predict", files={"file": ("future.csv", target_free)})
@@ -229,6 +229,8 @@ def test_complete_web_workflow(web, fixture_data):
     assert evaluation["excluded_training_rows"] == s["training"]
     assert evaluation["rows"] == len(labeled) - s["training"]
     assert set(evaluation["arms"]) >= {"B", "C"} and evaluation["arms"]["C"]["RMSE"] >= 0
+    # The Traditional MLR is arm A (original data, no IQR control); the overall test compares it with the Enhanced MLR.
+    assert set(evaluation["tests"]) == {"A vs B", "A vs D", "B vs C", "A vs C"} and set(evaluation["classification"]) == {"traditional", "enhanced"}
     assert labeled_prediction.json()["rows"][0]["Actual Waiting Time"] == pytest.approx(float(labeled.iloc[0]["Actual Waiting Time"]))
     partly = labeled.copy()
     partly.loc[partly.index[0], "Actual Waiting Time"] = None
@@ -389,9 +391,12 @@ def test_interaction_breakdown_matches_the_enhanced_prediction(web, fixture_data
     data = body.json()
     expected = models.predict(row)
     assert abs(data["enhanced"] - expected["Enhanced Predicted Waiting Time"].iloc[0]) < 1e-9
-    assert abs(data["traditional"] - expected["Baseline Predicted Waiting Time"].iloc[0]) < 1e-9
+    assert abs(data["without_interactions"] - expected["Baseline Predicted Waiting Time"].iloc[0]) < 1e-9
     assert abs(data["total"] - sum(t["contribution"] for t in data["terms"])) < 1e-9
     for t in data["terms"]:  # every listed term is one of the fitted interaction columns, valued like the model sees it
         if t["column"]:
             assert t["column"] in models.features.interaction_columns
             assert abs(t["contribution"] - t["value"] * t["coefficient"]) < 1e-9
+    only = session['result'].study["interaction_model"]  # SOP 2 on its own: values used as entered, never capped
+    assert abs(data["interaction_only"]["enhanced"] - only.predict(row)["Enhanced Predicted Waiting Time"].iloc[0]) < 1e-9
+    assert all(v["capped"] is None for v in data["interaction_only"]["numeric"].values())

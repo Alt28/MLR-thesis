@@ -1,0 +1,37 @@
+﻿Order,Interaction,CV MSE,Change vs additive (%),Rank in order,Selected,Status
+none,Additive model (no interaction),5.4052795023144204,0.0,,False,Screened
+pairwise,Passenger Volume × Vehicle Frequency,6.408900162038586,18.567414678453495,10.0,False,Screened
+pairwise,Passenger Volume × Station / Stop,,,,False,Not fitted (too many stations)
+pairwise,Passenger Volume × Time of Day,5.247322437175404,-2.9222737708823905,2.0,False,Screened
+pairwise,Passenger Volume × Day of Week,5.348533983751004,-1.0498165458256008,4.0,False,Screened
+pairwise,Passenger Volume × Month of Year,5.40074729931283,-0.08384770851628047,8.0,False,Screened
+pairwise,Vehicle Frequency × Station / Stop,,,,False,Not fitted (too many stations)
+pairwise,Vehicle Frequency × Time of Day,4.855412305375156,-10.172780088500954,1.0,True,Screened
+pairwise,Vehicle Frequency × Day of Week,5.313453816914939,-1.6988147488055612,3.0,False,Screened
+pairwise,Vehicle Frequency × Month of Year,5.402892841837708,-0.044154247263087164,9.0,False,Screened
+pairwise,Station / Stop × Time of Day,,,,False,Not fitted (too many stations)
+pairwise,Station / Stop × Day of Week,,,,False,Not fitted (too many stations)
+pairwise,Station / Stop × Month of Year,,,,False,Not fitted (too many stations)
+pairwise,Time of Day × Day of Week,5.380538870891908,-0.45771234238523,5.0,False,Screened
+pairwise,Time of Day × Month of Year,5.394807034723902,-0.19374516315084658,6.0,False,Screened
+pairwise,Day of Week × Month of Year,5.397562827521325,-0.14276180889057352,7.0,False,Screened
+three-way,Passenger Volume × Vehicle Frequency × Station / Stop,,,,False,Not fitted (too many stations)
+three-way,Passenger Volume × Vehicle Frequency × Time of Day,6.328435327265535,17.07878056177928,8.0,False,Screened
+three-way,Passenger Volume × Vehicle Frequency × Day of Week,6.473279079225476,19.758452388146843,9.0,False,Screened
+three-way,Passenger Volume × Vehicle Frequency × Month of Year,6.514890035379291,20.52827300770959,10.0,False,Screened
+three-way,Passenger Volume × Station / Stop × Time of Day,,,,False,Not fitted (too many stations)
+three-way,Passenger Volume × Station / Stop × Day of Week,,,,False,Not fitted (too many stations)
+three-way,Passenger Volume × Station / Stop × Month of Year,,,,False,Not fitted (too many stations)
+three-way,Passenger Volume × Time of Day × Day of Week,5.216147628757508,-3.4990211602550927,3.0,False,Screened
+three-way,Passenger Volume × Time of Day × Month of Year,5.266739037520166,-2.563058297631687,4.0,False,Screened
+three-way,Passenger Volume × Day of Week × Month of Year,5.380269115389682,-0.46270293541767005,7.0,False,Screened
+three-way,Vehicle Frequency × Station / Stop × Time of Day,,,,False,Not fitted (too many stations)
+three-way,Vehicle Frequency × Station / Stop × Day of Week,,,,False,Not fitted (too many stations)
+three-way,Vehicle Frequency × Station / Stop × Month of Year,,,,False,Not fitted (too many stations)
+three-way,Vehicle Frequency × Time of Day × Day of Week,4.723117888820662,-12.620283802191398,1.0,True,Screened
+three-way,Vehicle Frequency × Time of Day × Month of Year,4.864242361690266,-10.009420241682122,2.0,False,Screened
+three-way,Vehicle Frequency × Day of Week × Month of Year,5.336753399062522,-1.267762438973908,5.0,False,Screened
+three-way,Station / Stop × Time of Day × Day of Week,,,,False,Not fitted (too many stations)
+three-way,Station / Stop × Time of Day × Month of Year,,,,False,Not fitted (too many stations)
+three-way,Station / Stop × Day of Week × Month of Year,,,,False,Not fitted (too many stations)
+three-way,Time of Day × Day of Week × Month of Year,5.37249216592892,-0.6065798516332389,6.0,False,Screened

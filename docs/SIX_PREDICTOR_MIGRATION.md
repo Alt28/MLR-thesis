@@ -48,11 +48,12 @@ Fences are Q1 minus k times IQR and Q3 plus k times IQR, using the configured mu
 
 | Arm | Training observations | Specification |
 |---|---|---|
-| A | Original training partition | Traditional additive MLR |
-| B | Reviewed training partition | Traditional additive MLR |
-| C | Same reviewed rows as B | Enhanced MLR with selected interactions |
+| A | Original training partition | Traditional MLR: no IQR control, no interaction terms |
+| B | Reviewed training partition | MLR + IQR (Solution 1 only) |
+| C | Same reviewed rows as B | Enhanced MLR: IQR control and selected interactions |
+| D | Original training partition | MLR + Interaction Terms (Solution 2 only, no IQR control) |
 
-All three arms use exactly the same test observation IDs. B versus C isolates the interaction specification. All six predictors remain main effects; reference coding means one categorical predictor can expand into several columns.
+All four arms use exactly the same test observation IDs. A versus B isolates the IQR control and A versus D the interaction terms; B versus C adds the interaction terms after the IQR control. All six predictors remain main effects; reference coding means one categorical predictor can expand into several columns.
 
 The default is one pairwise candidate, Passenger Volume x Vehicle Frequency. The picker also offers Passenger Volume x Time of Day, Vehicle Frequency x Time of Day, and Passenger Volume x Day of Week. These are hypotheses, not findings. Categorical interactions multiply the relevant dummy columns; numerical factors are centered using training means. No higher-order term is selected automatically. If a higher-order term is explicitly selected, required lower-order components are added and hierarchy cannot be disabled.
 

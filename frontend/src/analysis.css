@@ -941,6 +941,8 @@
 .sop-compare-table .enh {background:#1b2d3f55;color:#8fc8f5}
 .sop-compare-table thead .enh {color:#8fc8f5}
 .sop-compare-table td.change {font-size:.8125rem}
+.compare-models thead th {white-space:normal;vertical-align:bottom}
+.compare-models thead th small {display:block;font-weight:400;margin-top:2px}
 .sop-compare-table .change span {display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-weight:600}
 .sop-compare-table .change .better {background:#1f3d33;color:#a2d7bc}
 .sop-compare-table .change .worse {background:#45252a;color:#f2a3a3}
@@ -988,15 +990,8 @@
 .combination-list td {min-width:120px}
 
 /* Interaction terms used for one prediction */
-.interaction-breakdown .interaction-inputs dd small {color:var(--muted);margin-left:4px}
-.interaction-table {width:100%}
-.interaction-table th[scope=row] {color:var(--text);font-weight:500}
-.interaction-table th[scope=row] small {display:block;color:var(--muted);font-weight:400;font-size:0.75rem}
-.interaction-table .hierarchy-row th[scope=row], .interaction-table .hierarchy-row td {opacity:0.85}
-.interaction-table .interaction-effect {font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
-.interaction-table tfoot th, .interaction-table tfoot td {border-top:1px solid var(--border);font-weight:600}
+.interaction-breakdown h4 {margin:20px 0 8px;font-size:.9375rem}
 
-.research-evidence > summary {color:var(--muted)}
 .research-details-modal .research-details > .prediction-details:first-child {border-top:0;padding-top:0}
 /* SOP 1-3 results, closed until the reader opens them */
 .sop-dropdown {margin-top:24px;padding:0}
@@ -1008,3 +1003,35 @@
 .sop-dropdown > summary span {color:var(--muted);font-size:.8125rem}
 .lab-app .sop-dropdown > .sop-solutions {margin:0;padding:8px 24px 24px}
 .research-details-modal .prediction-details > h3 + .section-caption {margin:8px 0 14px}
+
+/* Actual wait, Traditional MLR and Enhanced MLR side by side on the main result card */
+/* Result boxes in View Details: clear but soft, no bright borders or heavy type. */
+.prediction-boxes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 4px}
+.prediction-boxes>div {display:flex;flex-direction:column;justify-content:space-between;gap:4px;border:1px solid var(--border);border-radius:10px;padding:10px 14px;background:#ffffff05}
+.prediction-boxes>div:last-child {border-color:#34506a;background:#8fc8f50a}
+.prediction-boxes dt {font-size:.875rem;font-weight:400;line-height:1.4;color:var(--muted)}
+.prediction-boxes dd {margin:0;font-size:.9375rem;color:#b7c4cc;font-variant-numeric:tabular-nums}
+.prediction-boxes dd strong {font-size:1.25rem;line-height:1.3;font-weight:500;color:#d5dee3}
+.prediction-boxes dd b {font-weight:500}
+.prediction-boxes dd span {float:right;line-height:1.9}
+@media(max-width:640px){.prediction-boxes{grid-template-columns:1fr}}
+.wait-comparison {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 0}
+.wait-comparison>div {border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface-raised)}
+.wait-comparison>div.enhanced {border-color:#2e5a49}
+.wait-comparison dt {font-size:.75rem;color:var(--muted)}
+.wait-comparison dd {margin:4px 0 0;font-size:.8125rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.wait-comparison dd strong {font-size:1.125rem;color:var(--text)}
+.wait-comparison dd small {display:block;font-size:.75rem;margin-top:2px}
+.overall-accuracy {margin:14px 0 0;display:flex;gap:8px;align-items:flex-start;padding:10px 14px;border-radius:10px;background:#1f3d3355;border:1px solid #2f5a4a;font-size:.875rem;line-height:1.6;color:var(--text)}
+.overall-accuracy svg {flex:none;margin-top:3px;color:#8fe0bd}
+.overall-accuracy small {display:block;font-size:.75rem;color:var(--muted)}
+.overall-accuracy.no-basis {background:var(--surface-raised);border-color:var(--border)}
+.overall-accuracy.no-basis svg {color:var(--muted)}
+/* SOP 3: number only vs number + station condition */
+.output-comparison thead small {display:block;font-weight:400;margin-top:2px}
+.output-comparison .trad {border-left:1px solid #3c5158}
+.output-comparison td small {font-size:.75rem;color:var(--muted)}
+.output-enhanced {display:flex;align-items:center;justify-content:flex-end;gap:14px;flex-wrap:wrap}
+.output-enhanced .pt-condition {min-width:118px}
+.forecast-table .pt-prediction small {white-space:nowrap}
+@media(max-width:640px){.wait-comparison dd strong{font-size:1rem}.wait-comparison>div{padding:8px}.output-enhanced{gap:6px}.forecast-table.with-actual tr{grid-template-areas:"obs obs" "actual actual" "trad enh" "cond act"}.forecast-table td.pt-act{grid-area:actual}}

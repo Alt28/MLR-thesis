@@ -37,11 +37,11 @@ export function CloudImport({w, upload, context = 'training'}: {w: Workspace; up
   const [error, setError] = useState('')
   const [loadingId, setLoadingId] = useState<string | null>(null)
   const busy = w.busy || loadingId !== null
-  // Each page lists only its own kind of file: recorded waits for Training, blank waits for Prediction.
+  // Each page lists only its own kind of file. Prediction files with actual waits come first: they give a basis for checking.
   const forPage = datasetLibrary.filter(item => {
     const purpose = item.purpose ?? (item.kind === 'source_review' ? 'both' : item.filename.toUpperCase().includes('PREDICTION') ? 'prediction' : 'training')
     return purpose === 'both' || purpose === context
-  })
+  }).sort((a, b) => context === 'prediction' ? Number(!!b.has_actual) - Number(!!a.has_actual) : 0)
   const matches = forPage.filter(item => `${item.title} ${item.mode} ${item.filename}`.toLowerCase().includes(query.trim().toLowerCase()))
   const select = async (item: LibraryDataset) => {
     setError(''); setLoadingId(item.id)
@@ -58,8 +58,8 @@ export function CloudImport({w, upload, context = 'training'}: {w: Workspace; up
   }
   return <>
     <button className="button cloud-import-trigger" disabled={w.busy} onClick={() => {setError(''); setQuery(''); setOpen(true)}}><LibraryBig size={18}/>Dataset Library</button>
-    {open && <Modal title={context === 'prediction' ? 'Prediction datasets (blank waiting times)' : 'Training datasets (recorded waiting times)'} className="cloud-import-modal dataset-library-modal" close={() => setOpen(false)} canClose={!busy}>
-      <div className="library-navigation"><p>{context === 'prediction' ? 'New observations with Actual Waiting Time left blank, for predicting with a trained model.' : 'Observations with recorded Actual Waiting Time, for training and testing the models.'} Select one, or use Upload Dataset to choose your own file.</p></div>
+    {open && <Modal title={context === 'prediction' ? 'Test & Predict datasets' : 'Training datasets (recorded waiting times)'} className="cloud-import-modal dataset-library-modal" close={() => setOpen(false)} canClose={!busy}>
+      <div className="library-navigation"><p>{context === 'prediction' ? 'New observations that were not used for training. Files with actual waits are listed first: they let you check the Traditional and Enhanced predictions.' : 'Observations with recorded Actual Waiting Time, for training and testing the models.'} Select one, or use Upload Dataset to choose your own file.</p></div>
         <div className="library-search-area">
           <label className="library-search"><Search size={18} aria-hidden="true"/><input aria-label="Search library datasets" type="search" placeholder="Search by name or transport mode…" value={query} disabled={busy} onChange={e => {setQuery(e.target.value); setError('')}}/></label>
           <p className="library-disclosure">Files are checked before import. Source notes remain available with the dataset.</p>
@@ -68,7 +68,7 @@ export function CloudImport({w, upload, context = 'training'}: {w: Workspace; up
         <div className="library-files" aria-label="Available datasets" aria-busy={busy}>
           {matches.map(item => <button key={item.id} className="library-file" disabled={busy} onClick={() => void select(item)} aria-label={`Import ${item.title}`}>
             <span className={`library-file-icon ${item.mode === 'Train' ? 'train' : ''}`} aria-hidden="true">{loadingId === item.id ? <LoaderCircle size={23} className="spinning"/> : item.mode === 'Bus' ? <BusFront size={23}/> : item.mode === 'Train' ? <TrainFront size={23}/> : <FileSpreadsheet size={23}/>}</span>
-            <span className="library-file-copy"><span className="library-file-title">{item.title}</span><span className="library-file-description">{item.filename}</span><span className="library-file-meta">{item.records.toLocaleString()} {item.recordLabel} · {item.filename.endsWith('.csv') ? 'CSV' : 'XLSX'}</span>{item.note && <span className="library-file-note">{item.note}</span>}</span>
+            <span className="library-file-copy"><span className="library-file-title">{item.title}</span><span className="library-file-description">{item.filename}</span><span className="library-file-meta">{item.records.toLocaleString()} {item.recordLabel} · {item.filename.endsWith('.csv') ? 'CSV' : 'XLSX'}{context === 'prediction' && <span className={`small-badge${item.has_actual ? ' success' : ''}`}>{item.has_actual ? 'With actual waits' : 'Predict only'}</span>}</span>{item.note && <span className="library-file-note">{item.note}</span>}</span>
             <span className="library-select">{loadingId === item.id ? 'Loading…' : 'Import'}<ArrowRight size={16}/></span>
           </button>)}
           {listing && <p role="status">{waking ? 'Waking up the server. This can take up to a minute the first time…' : 'Loading collected datasets...'}</p>}

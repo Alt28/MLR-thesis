@@ -36,7 +36,7 @@ export interface Experiment {
   comparison: Row[]; conclusion: string | null; warnings: string[];
   provenance?: {status: 'prototype' | 'recorded_declared' | 'undocumented'; message: string; workbook_declares_prototype: boolean; workbook_notes: Record<string, string>[]; researcher_notes: Record<string, string>};
   transport?: {column: string | null; dataset_counts: Record<'bus' | 'train' | 'unspecified', number>; test_counts: Record<'bus' | 'train' | 'unspecified', number>; source: string};
-  study_available?: boolean; study_metrics?: Row[]; study_comparisons?: Row[];
+  study_available?: boolean; study_metrics?: Row[]; study_comparisons?: Row[]; research_protocol?: {interaction_only_terms?: string[][]};
   classification_version?: number; classification_stale?: boolean;
   distribution: Record<string, number>; evidence: Row[]; thresholds: Row[]; figures: string[]; export_ready: boolean;
 }
@@ -61,9 +61,9 @@ export interface PredictionSOPSummary {
   sop1: {predictor: string; lower: number; upper: number; above: number; below: number; max_value: number | null}[];
   sop1_waits?: {without_mean: number; with_mean: number; without_min: number; with_min: number; without_max: number; with_max: number;
     capped_rows: number; without_capped_mean: number | null; with_capped_mean: number | null; mean_abs_change: number; max_abs_change: number} | null;
-  sop2: {traditional_mean: number; enhanced_mean: number; traditional_min: number; enhanced_min: number; traditional_max: number;
-    enhanced_max: number; mean_abs_difference: number; max_abs_difference: number; share_over_one_minute: number};
-  sop3: {enhanced_counts: Record<string, number>; traditional_counts: Record<string, number>; same_condition_pct: number | null};
+  /** Traditional MLR against the same model with interaction terms, both without IQR control. */
+  sop2: {traditional_mean: number; interaction_mean: number; mean_abs_difference: number; max_abs_difference: number; share_over_one_minute: number} | null;
+  sop3: {enhanced_counts: Record<string, number>; traditional_mean: number | null; same_condition_pct: number | null};
   /** Present only when the uploaded file records Actual Waiting Time on every row. */
   evaluation?: PredictionEvaluation | null;
 }
@@ -72,7 +72,7 @@ export type Agreement = {exact: number | null; within_one: number | null; kappa:
 export interface PredictionEvaluation {
   rows: number;
   excluded_training_rows: number;
-  arms: Partial<Record<'A' | 'B' | 'C', ErrorMetrics>>;
+  arms: Partial<Record<'A' | 'B' | 'D' | 'C', ErrorMetrics>>;
   tests: Record<string, Record<string, number | null>>;
   classification: Partial<Record<'traditional' | 'enhanced', Agreement>>;
 }

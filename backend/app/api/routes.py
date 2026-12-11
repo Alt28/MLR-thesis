@@ -96,7 +96,11 @@ def experiment_status(sid: str, request: Request):
 
 @router.post("/experiments/{sid}/interaction-breakdown")
 def interaction_breakdown(sid: str, payload: dict, request: Request):
-    """The interaction terms of the saved Enhanced MLR applied to one observation's six predictor values."""
+    """The interaction terms applied to one observation's six predictor values.
+
+    The main fields describe the saved Enhanced MLR (after IQR control). `interaction_only` describes SOP 2 on its
+    own: the interaction terms added to the Traditional MLR, with the values used as entered.
+    """
     import pandas as pd
     from src.config import NUMERICAL
     values = payload.get("values") if isinstance(payload, dict) else None
@@ -120,8 +124,10 @@ def interaction_breakdown(sid: str, payload: dict, request: Request):
         if s.get("result") is None:
             raise HTTPException(409, "Train both models to view the interaction terms.")
         models = s["result"].models
+        only = (getattr(s["result"], "study", None) or {}).get("interaction_model")
+    data = pd.DataFrame([row])
     try:
-        return models.interaction_breakdown(pd.DataFrame([row]))
+        return {**models.interaction_breakdown(data), "interaction_only": only.interaction_breakdown(data) if only is not None else None}
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
 

@@ -2,19 +2,27 @@
 const columnLabels: Record<string, string> = {
   'Overall Station Classification': 'Station Condition',
   'Multi-Factor Station Score': 'Multi-Factor Score (0–3)',
-  'Baseline Predicted Waiting Time': 'Traditional MLR Prediction',
+  'Traditional Predicted Waiting Time': 'Traditional MLR Prediction',
+  'Baseline Predicted Waiting Time': 'MLR + IQR Prediction (Solution 1)',
+  'Interaction Terms Only Predicted Waiting Time': 'MLR + Interaction Terms Prediction (Solution 2, no IQR)',
   'Enhanced Predicted Waiting Time': 'Enhanced MLR Prediction',
-  'Baseline Error (actual - predicted)': 'Traditional Prediction Error',
+  'Traditional Error (actual - predicted)': 'Traditional Prediction Error',
+  'Baseline Error (actual - predicted)': 'MLR + IQR Prediction Error',
   'Enhanced Error (actual - predicted)': 'Enhanced Prediction Error',
+  'A Predicted Wait': 'Traditional MLR (A)', 'B Predicted Wait': 'MLR + IQR (B)', 'D Predicted Wait': 'MLR + Interaction Terms (D)', 'C Predicted Wait': 'Enhanced MLR (C)',
+  'A Error (actual - predicted)': 'Traditional error (A)', 'B Error (actual - predicted)': 'MLR + IQR error (B)', 'D Error (actual - predicted)': 'MLR + Interaction Terms error (D)', 'C Error (actual - predicted)': 'Enhanced error (C)',
 }
-export const columnLabel = (name: string) => columnLabels[name] ?? name.replace(/^Baseline/, 'Traditional')
+export const columnLabel = (name: string) => columnLabels[name] ?? name.replace(/^Baseline/, 'MLR + IQR')
 
 const predictionErrorHelp = 'Actual Waiting Time − Predicted Waiting Time. Negative = model predicted too high. Positive = model predicted too low. Closer to 0 = closer prediction for that observation.'
 export const columnHelp: Record<string, string> = {
   'Actual Waiting Time': 'Recorded waiting time from the dataset.',
-  'Baseline Predicted Waiting Time': 'Prediction produced by the baseline additive MLR.',
-  'Enhanced Predicted Waiting Time': 'Prediction produced by MLR with the selected interaction terms.',
+  'Traditional Predicted Waiting Time': 'Prediction of the Traditional MLR: the six predictors only, fitted on the original training data. No IQR control and no interaction terms.',
+  'Baseline Predicted Waiting Time': 'Prediction after Solution 1 only: the same six-predictor MLR fitted on the IQR-controlled data. No interaction terms yet.',
+  'Interaction Terms Only Predicted Waiting Time': 'Prediction after Solution 2 only: the Traditional MLR plus interaction terms, fitted on the original training data. No IQR control.',
+  'Enhanced Predicted Waiting Time': 'Prediction of the Enhanced MLR: IQR control plus the selected interaction terms.',
   'Prediction Error': predictionErrorHelp,
+  'Traditional Error (actual - predicted)': predictionErrorHelp,
   'Baseline Error (actual - predicted)': predictionErrorHelp,
   'Enhanced Error (actual - predicted)': predictionErrorHelp,
   'RMSE': 'Square root of the mean squared error, in minutes. It weights larger errors more heavily than a plain average error. Lower is better.',
@@ -24,13 +32,7 @@ export const columnHelp: Record<string, string> = {
   'Overall Station Classification': 'Station condition based on Passenger Volume, Vehicle Frequency, Station / Stop, Time of Day, Day of Week, Month of Year, and Enhanced MLR Predicted Waiting Time.',
 }
 
-// Keep the backend's metric comparison and effective-equality rule authoritative.
-export const performanceConclusion = (conclusion: string | null) => {
-  if (conclusion === 'Enhanced MLR has lower held-out MSE and RMSE in this experiment.') return 'Enhanced MLR produced lower prediction error in this experiment.'
-  if (conclusion === 'Enhanced MLR has higher held-out MSE and RMSE in this experiment.') return 'Traditional MLR produced lower prediction error in this experiment.'
-  return conclusion?.replaceAll('Baseline', 'Traditional').replaceAll('baseline', 'traditional')
-}
-export const displayValue = (value: unknown) => value === 'Baseline MLR' ? 'Traditional MLR' : value === 'Pending configuration' ? 'Requires Researcher Decision' : value === 'retain_unreviewed' ? 'Retain (default)' : value
+export const displayValue = (value: unknown) => value === 'Baseline MLR' ? 'MLR + IQR (Solution 1)' : value === 'Pending configuration' ? 'Requires Researcher Decision' : value === 'retain_unreviewed' ? 'Retain (default)' : value
 
 export function friendlyError(value: string, context: 'dataset' | 'analysis' = 'analysis') {
   const message = value.replace(/^Could not import the dataset:\s*/, '')

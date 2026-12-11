@@ -77,8 +77,8 @@ export function ConditionExplanation({s, row, technical = true}: {s: Experiment;
     </section>
 
     <div className="explain-values">
-      <div><span>Traditional MLR</span><strong>{fmt(row['Baseline Predicted Waiting Time'])}<small> min</small></strong></div>
-      <div className="enhanced"><span>Enhanced MLR</span><strong>{fmt(row['Enhanced Predicted Waiting Time'])}<small> min</small></strong></div>
+      <div><span>Traditional MLR (number only)</span><strong>{fmt(row['Traditional Predicted Waiting Time'])}<small> min</small></strong></div>
+      <div className="enhanced"><span>Enhanced MLR (used for the condition)</span><strong>{fmt(row['Enhanced Predicted Waiting Time'])}<small> min</small></strong></div>
       {actual !== null && <div><span>Actual wait</span><strong>{fmt(actual)}<small> min</small></strong></div>}
     </div>
 

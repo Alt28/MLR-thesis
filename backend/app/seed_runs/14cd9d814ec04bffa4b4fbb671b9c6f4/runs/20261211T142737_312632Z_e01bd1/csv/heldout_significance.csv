@@ -1,0 +1,9 @@
+﻿Comparison,Question,Observations,Mean Squared-Error Difference (first − second),Median Squared-Error Difference (first − second),Test,Statistic,p-value,Result
+B vs C,Effect of selected interaction terms,2000,1.4922265750276562,0.2028597664728719,Wilcoxon signed-rank,792696.0,8.610649465889167e-16,Statistically significant at α = 0.05 (C lower error)
+B vs C,Effect of selected interaction terms,2000,1.4922265750276562,0.2028597664728719,Paired t-test,8.232014769226902,3.282067763443339e-16,Statistically significant at α = 0.05 (C lower error)
+A vs B,Effect of IQR control of unusual values,2000,1.9820772898277559,0.34435879650935686,Wilcoxon signed-rank,765207.0,8.28061990904006e-20,Statistically significant at α = 0.05 (B lower error)
+A vs B,Effect of IQR control of unusual values,2000,1.9820772898277559,0.34435879650935686,Paired t-test,7.267432848807116,5.229287387698555e-13,Statistically significant at α = 0.05 (B lower error)
+A vs C,Combined workflow comparison,2000,3.474303864855412,0.6143584610594051,Wilcoxon signed-rank,723799.0,8.886348084388242e-27,Statistically significant at α = 0.05 (C lower error)
+A vs C,Combined workflow comparison,2000,3.474303864855412,0.6143584610594051,Paired t-test,10.02584805573853,4.084376397298482e-23,Statistically significant at α = 0.05 (C lower error)
+A vs D,Effect of interaction terms without IQR control,2000,2.5714808194177126,0.29952559457365713,Wilcoxon signed-rank,774044.0,1.8297653768288945e-18,Statistically significant at α = 0.05 (D lower error)
+A vs D,Effect of interaction terms without IQR control,2000,2.5714808194177126,0.29952559457365713,Paired t-test,8.895121625164167,1.275785487101853e-18,Statistically significant at α = 0.05 (D lower error)

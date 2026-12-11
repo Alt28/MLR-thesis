@@ -16,7 +16,8 @@ def create_app(storage_root=None):
     async def lifespan(app):
         root = storage_root or STORAGE_ROOT
         if storage_root is None:
-            restore_seed_runs(root)
+            if os.environ.get("MLR_SEED_RUNS", "1") != "0":  # browser tests start without saved models
+                restore_seed_runs(root)
         app.state.store = ExperimentStore(root)
         yield
         app.state.store.close()
