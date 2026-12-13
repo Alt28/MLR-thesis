@@ -14,7 +14,7 @@ The original thesis and datasets are unchanged. The source and figure map at the
 
 ## Authoring
 
-The text source is [`scripts/chapter_3_to_5_guide_content.md`](../../scripts/chapter_3_to_5_guide_content.md). [`scripts/build_chapter_3_to_5_guide.py`](../../scripts/build_chapter_3_to_5_guide.py) creates the Word document and images in the ignored `outputs/` directory. It requires the original manuscript and figure folder in the author's Downloads directory and the saved prototype run listed in the script. These source inputs are not all included in this folder.
+The text source is [`scripts/old_guides/chapter_3_to_5_guide_content.md`](../../scripts/old_guides/chapter_3_to_5_guide_content.md). [`scripts/old_guides/build_chapter_3_to_5_guide.py`](../../scripts/old_guides/build_chapter_3_to_5_guide.py) creates the Word document and images in the ignored `outputs/` directory. It requires the original manuscript and figure folder in the author's Downloads directory and the saved prototype run listed in the script. These source inputs are not all included in this folder.
 
 Document generation uses `python-docx`, `matplotlib`, `numpy`, `Pillow`, and `PyMuPDF`. PDF export was performed through Microsoft Word, and the exported 35 pages were checked for section placement and readable figures. The application does not require these document-authoring dependencies.
 

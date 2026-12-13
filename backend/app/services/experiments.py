@@ -1,25 +1,35 @@
-"""Local experiment state, revision checks, and calls to the shared research core."""
+"""The trainings of the website: saved files, revision checks, and calls to the Proposed Algorithm in src/.
+
+    create()       upload          -> prepare_experiment()        Step 1, 2a, 2b
+    _train_job()   Train button    -> run_experiment()            Step 2c to 7, then export_experiment() Step 8
+    predict()      Test & Predict  -> predict_new_observations()  Step 2d, 5, 7
+
+No formula is in this file. The algorithm is in src/proposed_algorithm.py.
+"""
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import RLock
+from zipfile import ZipFile, ZIP_DEFLATED
 import json
 import uuid
 import joblib
 import pandas as pd
 from fastapi import HTTPException
 from src.config import ResearchConfig, SCHEMA_VERSION, ROW_ID, PREDICTORS, TARGET
-from src.data_loader import load_prediction_dataset_bytes, dataset_mode, SOURCE_WARNINGS
-from src.experiment import prepare_experiment, run_experiment, require_training_declarations
-from src.irregularity_detection import apply_reviews, control_training, predictor_bounds, review_fingerprint
-from src.station_classification import StationClassifier, CLASSIFICATION_VERSION, aggregate_station_scores
-from src.mlr_model import MLRModels
-from src.evaluation import metrics
-from src.transport_metadata import transport_labels, transport_summary
-from src.dataset_units import documented_units
-from src.export import export_experiment, result_tables, spreadsheet_safe
-from src.research_protocol import INTERACTION_WAIT, TRADITIONAL_WAIT, labeled_metrics
+from src.proposed_algorithm import (predict_new_observations, prepare_experiment, require_training_declarations,
+                                    run_experiment)
+from src.step1_dataset_collection import (SOURCE_WARNINGS, dataset_mode, documented_units, load_prediction_dataset_bytes,
+                                          source_declarations, transport_labels, transport_summary)
+from src.step2_irregularity_detection import (apply_reviews, cap_to_bounds, control_training, predictor_bounds,
+                                              review_fingerprint)
+from src.step3_interaction_terms import choose_interaction_terms
+from src.step4_5_training_and_prediction import MLRModels
+from src.step6_model_evaluation import (INTERACTION_WAIT, TRADITIONAL_WAIT, classification_agreement, labeled_metrics,
+                                        metrics, paired_error_tests)
+from src.step7_station_classification import CLASSIFICATION_VERSION, StationClassifier, aggregate_station_scores
+from src.step8_return_results import export_experiment, result_tables, save_figures, spreadsheet_safe
 
 
 def now():
@@ -288,7 +298,6 @@ class ExperimentStore:
                       "flags": p.flags.merge(audit, on=ROW_ID, how="left"), "audit": audit,
                       "history": pd.DataFrame([{**e, "Details": json.dumps({k: v for k, v in e.items() if k not in ("at", "revision", "event")})} for e in s["history"]]).reindex(columns=["at", "revision", "event", "Details"]),
                       "thresholds": classifier.thresholds.reset_index(), "evidence": classifier.evidence}
-            from src.irregularity_detection import cap_to_bounds
             reviewed, _ = apply_reviews(p.training, p.flags, s["decisions"])
             tables["capped"] = cap_to_bounds(reviewed, p.iqr_bounds)[1] if p.config.iqr_treatment == "cap" else cap_to_bounds(reviewed.iloc[:0], p.iqr_bounds)[1]
             if s["partials"]:
@@ -339,7 +348,6 @@ class ExperimentStore:
                    "D": INTERACTION_WAIT, "C": "Enhanced Predicted Waiting Time"}
         columns = {arm: col for arm, col in columns.items() if col in predictions}
         result["arms"] = {arm: metrics(y, predictions.loc[keep, col]) for arm, col in columns.items()}
-        from src.validation import paired_error_tests, classification_agreement
         pairs = [(a, b, "", columns[a], columns[b]) for a, b in (("A", "B"), ("A", "D"), ("B", "C"), ("A", "C")) if a in columns and b in columns]
         tests = paired_error_tests(y, predictions.loc[keep], pairs)
         for row in tests.to_dict("records"):
@@ -444,15 +452,8 @@ class ExperimentStore:
                 raise ValueError("Confirm that Passenger Volume and Vehicle Frequency were available at prediction time, not counted in a future window.")
             if "Transport Mode" not in data:
                 data["Transport Mode"] = mode.title()
-            predictions = s["result"].models.predict(data, strict_categories=True)
-            study = getattr(s["result"], "study", None) or {}
-            original, interaction_only = study.get("original_model"), study.get("interaction_model")
-            if original is not None:  # Arm A, the Traditional MLR: no IQR control, inputs used as entered
-                predictions.insert(0, TRADITIONAL_WAIT, original.predict(data)["Baseline Predicted Waiting Time"])
-            if interaction_only is not None:  # Arm D: the Traditional MLR plus interaction terms, also without IQR control
-                predictions.insert(1, INTERACTION_WAIT, interaction_only.predict(data)["Enhanced Predicted Waiting Time"])
-            classified = s["result"].classifier.classify(
-                data, predictions["Enhanced Predicted Waiting Time"])
+            # STEP 2d, STEP 5 and STEP 7 with the saved models; see src/proposed_algorithm.py.
+            predictions, classified = predict_new_observations(s["result"], data)
             originals = data.copy()
             originals = originals.rename(columns={
                 column: f"Source metadata: {column}"
@@ -514,7 +515,6 @@ class ExperimentStore:
         c.observed_targets_confirmed = c.prediction_inputs_available = True
         c.research_notes = notes
         c.validate()
-        from src.research_protocol import source_declarations
         p.provenance = source_declarations(s["folder"] / s["source_file"], notes)
         self.invalidate(s, {"event": "declarations", "observed_targets_confirmed": True, "prediction_inputs_available": True,
                             "source_type": notes["source_type"]})
@@ -534,45 +534,48 @@ class ExperimentStore:
             return {"status": "running", "revision": s["revision"]}
 
     def _train_job(self, sid, selection):
+        """Runs in the background after Train is clicked."""
         s = self.get(sid)
         try:
-            train, _ = control_training(s["prepared"], s["decisions"])
-            if s["prepared"].config.interaction_selection == "automatic":
-                from src.interaction_screening import apply_screening
-                apply_screening(s["prepared"], train)
-                with self.lock:
-                    s["config"] = s["prepared"].config.to_dict()
-                    s["approved"] = True
-            new_partials = dict(s["partials"])
-            for name, value in [("Baseline MLR", "baseline"), ("Enhanced MLR", "enhanced")]:
-                if selection in ("both", value):
-                    new_partials[name] = MLRModels(s["prepared"].config).fit(train, value)
-                    if s["prepared"].config.iqr_treatment == "cap":
-                        new_partials[name].clip_bounds = predictor_bounds(s["prepared"].iqr_bounds)
-            result, export_dir = None, None
-            if len(new_partials) == 2:
-                combined = deepcopy(new_partials["Baseline MLR"])
-                enhanced = new_partials["Enhanced MLR"]
-                combined.models.update(enhanced.models)
-                combined.diagnostics.extend(enhanced.diagnostics)
-                combined.inference = {**getattr(combined, "inference", {}), **getattr(enhanced, "inference", {})}
-                combined.vif = {**getattr(combined, "vif", {}), **getattr(enhanced, "vif", {})}
-                combined.warnings = list(dict.fromkeys(combined.warnings + enhanced.warnings))
-                result = run_experiment(s["prepared"], s["decisions"], fitted_models=combined)
-                export_dir = export_experiment(result, s["folder"] / "runs")
-                (export_dir / "web_experiment.json").write_text(json.dumps({"experiment_id": sid, "revision": s["revision"], "dataset_name": s["name"], "interaction_specification_approved": s["approved"], "history": s["history"]}, indent=2), encoding="utf-8")
-                # Full bundle includes all research artifacts, without including itself.
-                from zipfile import ZipFile, ZIP_DEFLATED
-                with ZipFile(export_dir / "experiment-bundle.zip", "w", ZIP_DEFLATED) as archive:
-                    for path in export_dir.rglob("*"):
-                        if path.is_file() and path.suffix != ".zip": archive.write(path, path.relative_to(export_dir))
+            prepared, both = s["prepared"], {"Baseline MLR", "Enhanced MLR"}
+            wanted = {"baseline": {"Baseline MLR"}, "enhanced": {"Enhanced MLR"}}.get(selection, both)
+            result, export_dir, partials = None, None, dict(s["partials"])
+            if wanted | set(partials) == both:
+                result = run_experiment(prepared, s["decisions"])  # STEP 2c to STEP 7; see src/proposed_algorithm.py
+                partials = {label: result.models.only(label) for label in ("Baseline MLR", "Enhanced MLR")}
+            else:  # the API can also train one model alone; the website always trains both
+                partials.update(self._train_one_model(prepared, s["decisions"], selection))
             with self.lock:
-                s.update(partials=new_partials, result=result, export_dir=str(export_dir) if export_dir else None, status="complete" if result is not None else "partial", updated=now())
+                s["config"] = prepared.config.to_dict()  # now with the interaction terms found in STEP 3
+                s["approved"] = s["approved"] or prepared.config.interaction_selection == "automatic"
+            if result is not None:
+                export_dir = export_experiment(result, s["folder"] / "runs")  # STEP 8
+                self._add_web_files(s, export_dir)
+            with self.lock:
+                s.update(partials=partials, result=result, export_dir=str(export_dir) if export_dir else None,
+                         status="complete" if result is not None else "partial", updated=now())
                 self.save(s)
         except Exception as exc:
             with self.lock:
                 s.update(status="error", error=str(exc))
                 self.save(s)
+
+    @staticmethod
+    def _train_one_model(prepared, decisions, selection):
+        train, _ = control_training(prepared, decisions)
+        prepared.config, prepared.interaction_screening = choose_interaction_terms(train, prepared.config)
+        model = MLRModels(prepared.config).fit(train, selection)
+        if prepared.config.iqr_treatment == "cap":
+            model.clip_bounds = predictor_bounds(prepared.iqr_bounds)
+        return {label: model for label in model.models}
+
+    @staticmethod
+    def _add_web_files(s, export_dir):
+        """The experiment record of the website, and one ZIP with every result file."""
+        (export_dir / "web_experiment.json").write_text(json.dumps({"experiment_id": s["id"], "revision": s["revision"], "dataset_name": s["name"], "interaction_specification_approved": s["approved"], "history": s["history"]}, indent=2), encoding="utf-8")
+        with ZipFile(export_dir / "experiment-bundle.zip", "w", ZIP_DEFLATED) as archive:
+            for path in export_dir.rglob("*"):
+                if path.is_file() and path.suffix != ".zip": archive.write(path, path.relative_to(export_dir))
 
     def figure(self, sid, name, theme="light"):
         with self.lock:
@@ -587,7 +590,6 @@ class ExperimentStore:
     def _dark_figure(result, directory, name):
         path = directory / f"{name}.png"
         if not path.exists():
-            from src.visualization import save_figures
             save_figures(result, directory, dark=True)
         return path
 

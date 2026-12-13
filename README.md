@@ -4,9 +4,26 @@ Existing React / TypeScript frontend, FastAPI backend, and Python OLS research p
 
 The exact six predictors are **Passenger Volume, Vehicle Frequency, Station / Stop, Time of Day, Day of Week, and Month of Year**. Actual Waiting Time is the supervised target, never a predictor. Bus and Train models are trained separately.
 
-**Status:** software supports validated preview, supervised training with observed waits, and inference with compatible fitted models. The revised categorical station-severity methodology is pending documented approval by default. Current six-predictor candidate files do not contain measured passenger waits; no model performance is claimed for them.
+**Status:** software supports validated preview, supervised training with observed waits, and inference with compatible fitted models. Current six-predictor candidate files do not contain measured passenger waits; no model performance is claimed for them.
 
 Read [Six-predictor implementation and methodology](docs/SIX_PREDICTOR_MIGRATION.md) for the schema, preprocessing, SOPs, source limitations, approval decisions, and local file checks.
+
+## Where each step of the Proposed Algorithm is
+
+Start at [src/proposed_algorithm.py](src/proposed_algorithm.py): it runs Step 1 to Step 8 in order, and each step calls its own file. [CODE_GUIDE.md](CODE_GUIDE.md) lists the exact line of every step (rebuild it with `python scripts/build_code_guide.py` after editing `src/`).
+
+| Step | File |
+|---|---|
+| Settings of every step | [src/config.py](src/config.py) |
+| 1. Dataset collection | [src/step1_dataset_collection.py](src/step1_dataset_collection.py) |
+| 2. Irregularity detection (Solution 1: IQR) | [src/step2_irregularity_detection.py](src/step2_irregularity_detection.py) |
+| 3. Interaction terms (Solution 2) | [src/step3_interaction_terms.py](src/step3_interaction_terms.py) |
+| 4 and 5. Model training and prediction | [src/step4_5_training_and_prediction.py](src/step4_5_training_and_prediction.py) |
+| 6. Model evaluation | [src/step6_model_evaluation.py](src/step6_model_evaluation.py) |
+| 7. Station classification (Solution 3) | [src/step7_station_classification.py](src/step7_station_classification.py) |
+| 8. Return the result | [src/step8_return_results.py](src/step8_return_results.py) |
+
+Other folders: `frontend/` is the website, `backend/` is its API and saved trainings, `scripts/` has helper programs, `tests/` has the automatic checks.
 
 ## Deploy an online demo
 https://mlr-sigma.vercel.app/ (system webapp)
@@ -46,10 +63,10 @@ During analysis, the bus automatically moves across its scene with rotating whee
 1. Use **Upload Dataset** for CSV or XLSX (up to 25 MB). Templates contain the six predictors plus optional metadata and the target column. The historical frequency column name is accepted as an import alias and normalized to Vehicle Frequency. Calendar categories use names; station identifiers are text.
 2. Preview is available even if Actual Waiting Time is blank or omitted. Repeated predictor rows are preserved. No training experiment or accuracy is created for these files.
 3. For labeled data, set Bus or Train, then open **Model settings > Research documentation**. Document the source/observation definition and confirm genuine recorded targets and counts available at prediction time. Counts covering future portions of an hour must not be used.
-4. Review **Edit interaction terms** and **Split & IQR settings**. The default is one candidate pairwise interaction. Confirm the specification before running. Higher-order terms are never selected automatically, and hierarchy is retained.
-5. **Train & evaluate** fits the original additive model A, reviewed additive model B, and reviewed interaction model C on the same held-out observations. Review flags with source-supported retain/correct/exclude decisions. No flags are removed automatically.
+4. Review **Edit interaction terms** and **Split & IQR settings**. By default every pairwise and three-way combination (except those with Station / Stop) is scored by 5-fold cross-validation on the training rows, and the best of each is added. Hierarchy is retained.
+5. **Train & evaluate** fits four models and scores them on the same held-out observations: A Traditional MLR (original data, no IQR, no interaction terms), B MLR + IQR, D MLR + interaction terms without IQR, and C Enhanced MLR (both). Flagged training values are capped at the IQR bounds; no row is removed automatically.
 6. **View Details**, **View Predictions**, **Research Figures**, and **Export Results** expose the existing results and diagnostics. MSE, RMSE, MAE, and R2 require held-out actual waits. No improvement is presumed.
-7. **Three SOP solutions** provides live links to IQR evidence (A/B), interaction evidence (B/C), and the seven-factor classification explanation.
+7. **Three SOP solutions** shows the evidence for IQR (A vs B), interaction terms (A vs D), and the seven-factor classification.
 
 For predictor-only files, open **Test & Predict**, choose a completed compatible model under **Saved training run**, confirm input availability, and select **Generate predictions**. A blank-target file uploaded on Training is passed to this page without replacing the saved training dataset. A labeled file uploaded on Test & Predict is directed to Training instead of silently fitting another model. Traditional and Enhanced predictions appear separately. Actual Waiting Time stays blank in the downloaded CSV. New predictions do not modify fitted models or their evaluation metrics. Unseen stations/categories are rejected during inference. Old-schema models are incompatible and preserved on disk, never silently reused.
 
@@ -57,7 +74,7 @@ For predictor-only files, open **Test & Predict**, choose a completed compatible
 
 The seven factors remain the six predictors plus Enhanced MLR predicted wait. The four output levels remain Normal Operation, Minor Delay, Moderate Delay, and Severe Delay.
 
-Station and calendar categories have **no automatically inferred severity**. In **Classification definitions**, proposed category mappings remain inactive until a rationale is recorded and the revised classification is explicitly approved. Missing mappings and insufficient numerical variation keep the overall score pending. Regression predictions work independently. See [Classification rules](docs/CLASSIFICATION_RULES.md) and the [full proposal](docs/SIX_PREDICTOR_MIGRATION.md#sop-3-proposed-revised-framework-approval-pending-by-default).
+Each station and calendar category is scored 0 to 3 by placing its mean training wait in the quartiles of the training waits. Mappings written by the researcher in **Classification definitions** replace these scores only after a rationale is recorded and approved. Insufficient variation keeps the overall score pending. Regression predictions work independently. See [Classification rules](docs/CLASSIFICATION_RULES.md) and the [full proposal](docs/SIX_PREDICTOR_MIGRATION.md#sop-3-proposed-revised-framework-approval-pending-by-default).
 
 ## Dataset library and source records
 
@@ -71,7 +88,7 @@ Record IDs and metadata are retained. XLSX Source_Audit sheets require an explic
 
 Each training upload is saved under `.web-data/`; settings/review changes create revisions and invalidate previous current results. Original files and older result bundles remain. The application restores the last compatible experiment after refresh. Concurrent stale revisions are rejected.
 
-Exports include the dataset split, original/reviewed training rows, review audit, reference encoding, interactions, coefficients/diagnostics, A/B/C comparisons, source declarations, classification approval/mappings, schema version, model artifacts, figures, and run-specific METHODOLOGY.md. [Thesis protocol](docs/THESIS_PROTOCOL.md) explains interpretation.
+Exports include the dataset split, original/reviewed training rows, review audit, reference encoding, interactions, coefficients/diagnostics, A/B/C/D comparisons, source declarations, classification approval/mappings, schema version, model artifacts, figures, and run-specific METHODOLOGY.md. [Thesis protocol](docs/THESIS_PROTOCOL.md) explains interpretation.
 
 The [older illustrated SOP PDF](docs/sop-guide/System_SOP_1_to_3_Illustrated_Guide.pdf), [Word guide](docs/sop-guide/System_SOP_1_to_3_Illustrated_Guide.docx), and chapter guides are **historical old-schema artifacts**. Their screenshots and artificial values have not been relabeled as current data or findings. Use the current methodology record for this revision.
 

@@ -1,16 +1,16 @@
 """Field-collection workbook commands.
 
-    .\\.venv\\Scripts\\python.exe scripts\\field_data.py new                     (empty workbook to fill on site)
-    .\\.venv\\Scripts\\python.exe scripts\\field_data.py build <filled workbook>  (model-ready dataset)
+    .\\.venv\\Scripts\\python.exe scripts\\data_collection\\field_data.py new                     (empty workbook to fill on site)
+    .\\.venv\\Scripts\\python.exe scripts\\data_collection\\field_data.py build <filled workbook>  (model-ready dataset)
 """
 from pathlib import Path
 import argparse
 import sys
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from src.field_collection import create_workbook, write_dataset  # noqa: E402
+from field_collection import create_workbook, write_dataset  # noqa: E402
 
 
 def main():

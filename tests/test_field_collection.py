@@ -4,10 +4,10 @@ from datetime import date, time
 import pytest
 from openpyxl import load_workbook
 
-from src.data_loader import load_dataset
-from src.dataset_units import documented_units
-from src.field_collection import build_dataset, create_workbook, write_dataset
-from src.research_protocol import source_declarations
+from src.step1_dataset_collection import load_dataset
+from src.step1_dataset_collection import documented_units
+from field_collection import build_dataset, create_workbook, write_dataset
+from src.step1_dataset_collection import source_declarations
 
 
 def put(ws, rows):

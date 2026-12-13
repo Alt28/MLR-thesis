@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from src.data_loader import validate_data
+from src.step1_dataset_collection import validate_data
 
 
 @pytest.fixture

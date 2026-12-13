@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import shutil
 
-PROJECT = Path(__file__).resolve().parents[1]
+PROJECT = Path(__file__).resolve().parents[2]
 CODE = ['collect_real_bus_train_six_predictors_v2.py', 'etl_system_export.py',
         'etl_511_archive.py', 'etl_waiting_sources.py', 'etl_linked_waits.py', 'collector_launcher.py']
 
@@ -15,7 +15,7 @@ def build(destination, data_folder, library):
     data_folder = Path(data_folder).resolve()
     destination.mkdir(parents=True, exist_ok=True)
     for name in CODE:
-        shutil.copy2(PROJECT / 'scripts' / name, destination / name)
+        shutil.copy2(PROJECT / 'scripts' / 'data_collection' / name, destination / name)
     shutil.copy2(PROJECT / 'requirements-etl.txt', destination / 'requirements.txt')
     settings = destination / 'settings.json'
     if not settings.exists():

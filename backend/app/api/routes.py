@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse
 from ..schemas.requests import AnalysisRequest, CloudImportRequest, ConfigRequest, ReviewRequest, TrainingRequest
 from ..config import PROJECT_ROOT, MAX_UPLOAD_BYTES
 from src.config import ResearchConfig, PREDICTORS, TARGET
-from src.data_loader import inspect_dataset_bytes, write_templates
+from src.step1_dataset_collection import inspect_dataset_bytes, write_templates
 
 router = APIRouter(prefix="/api")
 

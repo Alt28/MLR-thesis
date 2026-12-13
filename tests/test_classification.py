@@ -3,8 +3,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from src.config import ResearchConfig, PREDICTORS, LABELS
-from src.station_classification import numerical_severity, waiting_time_severity, station_label, StationClassifier, UNDEFINED
-from src.data_loader import split_dataset
+from src.step7_station_classification import numerical_severity, waiting_time_severity, station_label, StationClassifier, UNDEFINED
+from src.step1_dataset_collection import split_dataset
 
 
 from conftest import classification_config as configured
@@ -18,7 +18,7 @@ def test_numeric_boundary_and_reverse(value, score):
 
 @pytest.mark.parametrize("value,score", [(-10, 0), (0, 0), (15, 0), (15.01, 1), (20, 1), (20.01, 2), (25, 2), (25.01, 3)])
 def test_waiting_boundaries(value, score):
-    assert waiting_time_severity([value])[0] == score
+    assert waiting_time_severity([value], (15, 20, 25))[0] == score
 
 
 @pytest.mark.parametrize("score,label", [(0, LABELS[0]), (.749, LABELS[0]), (.75, LABELS[1]), (1.5, LABELS[2]), (2.25, LABELS[3]), (3, LABELS[3])])

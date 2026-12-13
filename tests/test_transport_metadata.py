@@ -2,8 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from src.config import ResearchConfig
-from src.experiment import prepare_experiment, run_experiment
-from src.transport_metadata import transport_labels, transport_summary
+from src.proposed_algorithm import prepare_experiment, run_experiment
+from src.step1_dataset_collection import transport_labels, transport_summary
 
 
 def test_explicit_row_modes_take_precedence_and_unknowns_stay_unknown(fixture_data):

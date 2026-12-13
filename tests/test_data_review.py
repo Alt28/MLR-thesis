@@ -3,10 +3,10 @@ import pandas as pd
 import pytest
 from src.config import ResearchConfig, ROW_ID
 from conftest import declared_config as ResearchConfig
-from src.data_loader import validate_data, split_dataset, load_dataset, write_templates
-from src.irregularity_detection import fit_iqr, flag_irregularities, apply_reviews
-from src.irregularity_detection import review_bundle, read_review_bundle
-from src.experiment import prepare_experiment
+from src.step1_dataset_collection import validate_data, split_dataset, load_dataset, write_templates
+from src.step2_irregularity_detection import fit_iqr, flag_irregularities, apply_reviews
+from src.step2_irregularity_detection import review_bundle, read_review_bundle
+from src.proposed_algorithm import prepare_experiment
 
 
 def test_iqr_and_detection():
@@ -62,7 +62,7 @@ def test_grouped_split_requires_valid_groups_and_separates_them(fixture_data):
 
 
 def test_split_warnings_report_observed_group_overlap(fixture_data):
-    from src.experiment import run_experiment
+    from src.proposed_algorithm import run_experiment
     data = fixture_data.copy()
     data["Station ID"] = [f"ST-{i % 8:02d}" for i in range(len(data))]
     random_warnings = run_experiment(prepare_experiment(data, ResearchConfig())).warnings

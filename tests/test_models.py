@@ -3,10 +3,10 @@ import pandas as pd
 import pytest
 from scipy import stats
 from src.config import ResearchConfig, PREDICTORS, TARGET
-from src.interaction_terms import FeatureBuilder
-from src.mlr_model import MLRModels, ols_inference, variance_inflation
-from src.evaluation import metrics, compare_models
-from src.data_loader import split_dataset
+from src.step3_interaction_terms import FeatureBuilder
+from src.step4_5_training_and_prediction import MLRModels, ols_inference, variance_inflation
+from src.step6_model_evaluation import metrics, compare_models
+from src.step1_dataset_collection import split_dataset
 
 # Artificial fixtures were generated with this interaction; name it explicitly instead of relying on the default.
 PV_VF = [("Passenger Volume", "Vehicle Frequency")]

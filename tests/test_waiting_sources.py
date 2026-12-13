@@ -5,7 +5,7 @@ import sys
 from openpyxl import Workbook, load_workbook
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts' / 'data_collection'))
 from etl_waiting_sources import parse_bus_line, extract_train, fetch_verified, write_review, BUS_CHECK
 
 # Artificial row with the published column layout; never registered as research data.

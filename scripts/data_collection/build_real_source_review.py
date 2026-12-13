@@ -7,7 +7,7 @@ import json
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(r'C:\Users\clarence\Downloads\real_philippine_transport_sources_2026-11-20')
 MRT = ROOT / 'data/mrt3_ridership_2023_2025'
 BUS = ROOT / 'data/edsa_busway_field_study_2023'

@@ -7,7 +7,7 @@ import shutil
 
 
 def prepare(downloads):
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     target = root / 'frontend/public/assets/datasets'
     target.mkdir(parents=True, exist_ok=True)
     names = ['transportation_dataset_200_demo_fixed.xlsx',

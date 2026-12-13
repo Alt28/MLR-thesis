@@ -67,8 +67,8 @@ From the repository root in PowerShell:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-etl.txt
-.\.venv\Scripts\python.exe scripts/collect_real_bus_train_six_predictors_v2.py --mode train --cache 'C:\Users\clarence\Downloads\Data Collection\raw_data_downloads' --out 'C:\Users\clarence\Downloads\Data Collection\system_imports' --library-dir 'data\collected'
-.\.venv\Scripts\python.exe scripts/collect_real_bus_train_six_predictors_v2.py --mode bus --cache 'C:\Users\clarence\Downloads\Data Collection\raw_data_downloads' --out 'C:\Users\clarence\Downloads\Data Collection\system_imports' --library-dir 'data\collected'
+.\.venv\Scripts\python.exe scripts/data_collection/collect_real_bus_train_six_predictors_v2.py --mode train --cache 'C:\Users\clarence\Downloads\Data Collection\raw_data_downloads' --out 'C:\Users\clarence\Downloads\Data Collection\system_imports' --library-dir 'data\collected'
+.\.venv\Scripts\python.exe scripts/data_collection/collect_real_bus_train_six_predictors_v2.py --mode bus --cache 'C:\Users\clarence\Downloads\Data Collection\raw_data_downloads' --out 'C:\Users\clarence\Downloads\Data Collection\system_imports' --library-dir 'data\collected'
 ```
 
 Run the two commands sequentially because both update the library manifest. Cached raw downloads are reused. For a full Bus export, add `--bus-rows-per-day 0`; this may produce many gigabytes of CSV parts. It still leaves unverified Vehicle Frequency blank. The default daily subset makes inspection practical without pretending to contain the entire collected bus dataset.
@@ -82,7 +82,7 @@ The same collector now accepts `--mode bus-arrivals` through the companion `etl_
 An API token is an access code used by the script to request the files. It is not required for the existing Train collection or the existing APC review files. Save the token outside the repository, then provide its local path with `--token-file`; the collector also supports the specific environment variable `TRANSIT_511_API_KEY`. Tokens are excluded from logs and manifests. For example, after obtaining the token:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/collect_real_bus_train_six_predictors_v2.py --mode bus-arrivals --months 2024-03 2024-07 2024-11 --token-file 'C:\path\to\511-token.txt' --cache 'C:\Users\clarence\Downloads\Data Collection\raw_data_downloads' --out 'C:\Users\clarence\Downloads\Data Collection\system_imports'
+.\.venv\Scripts\python.exe scripts/data_collection/collect_real_bus_train_six_predictors_v2.py --mode bus-arrivals --months 2024-03 2024-07 2024-11 --token-file 'C:\path\to\511-token.txt' --cache 'C:\Users\clarence\Downloads\Data Collection\raw_data_downloads' --out 'C:\Users\clarence\Downloads\Data Collection\system_imports'
 ```
 
 **Current status:** the archive downloader was tested with artificial ZIP fixtures; no authenticated 511 archive has been downloaded or merged in this session. The command inventories source columns and refuses archives that provide only scheduled `stop_times.txt`. It does not invent an arrival schema or immediately relabel the contents as verified frequency. The Bus library remains source-review data.
@@ -120,14 +120,14 @@ The train workbook also includes a copy of the original published Excel file (`T
 Each review workbook has `Read_First`, `Recorded_Rows`, `Predictor_Check` and `Provenance` sheets. `SOURCE_AUDIT.json` and `READ_FIRST.txt` summarize the remaining gaps. No current predictor values or passenger waits were invented, no models were trained, and these Austin/Australian observations were not joined to unrelated NYC or AC Transit rows.
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/collect_real_bus_train_six_predictors_v2.py --mode waiting-sources --cache 'C:\Users\clarence\Downloads\Data Collection\raw_data_downloads' --out 'C:\Users\clarence\Downloads\Data Collection\system_imports'
+.\.venv\Scripts\python.exe scripts/data_collection/collect_real_bus_train_six_predictors_v2.py --mode waiting-sources --cache 'C:\Users\clarence\Downloads\Data Collection\raw_data_downloads' --out 'C:\Users\clarence\Downloads\Data Collection\system_imports'
 ```
 
 Validation: 19 targeted tests passed across waiting-source extraction, standalone packaging, existing ETL integration and the 511 downloader. New fixtures check contradictory timestamps, ambiguous PDF rows, invalid survey targets, changed source checksums, missing-field disclosure and inert spreadsheet text. These tests do not establish statistical suitability of the downloaded sources.
 
 ## Train training package with headway-derived waiting times (`--mode train-waits`)
 
-Added 23 November 2026 in `scripts/etl_headway_waits.py`. This is the first library package that can **train** the Train models, because it fills **Actual Waiting Time** from recorded data rather than leaving it blank.
+Added 23 November 2026 in `scripts/data_collection/etl_headway_waits.py`. This is the first library package that can **train** the Train models, because it fills **Actual Waiting Time** from recorded data rather than leaving it blank.
 
 **Target definition.** For each platform direction (GTFS `stop_id` with N/S) and route, the recorded TransitLab departures (last departure per trip-stop) define the time until the next train, `w(t) = next departure − t`. The service-hour wait is the exact mean of `w(t)` over the local hour: the average wait of a passenger arriving at a uniformly random moment who boards the next recorded train of their route. This is the random-arrival result `E[W] = E[H²] / (2·E[H])` (Osuna & Newell, 1971; Larson & Odoni, 1981), computed from the observed headway sequence, so irregular service gives a longer wait than scheduled-frequency `headway/2`. The complex-hour target is the unweighted mean over route-directions that departed from the complex in that hour.
 
@@ -140,7 +140,7 @@ Added 23 November 2026 in `scripts/etl_headway_waits.py`. This is the first libr
 Run (uses the cached raw files; about 2 minutes):
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/collect_real_bus_train_six_predictors_v2.py --mode train-waits --cache 'C:\Users\clarence\Downloads\Data Collection\raw_data_downloads' --out 'C:\Users\clarence\Downloads\Data Collection\system_imports' --library-dir 'data\collected'
+.\.venv\Scripts\python.exe scripts/data_collection/collect_real_bus_train_six_predictors_v2.py --mode train-waits --cache 'C:\Users\clarence\Downloads\Data Collection\raw_data_downloads' --out 'C:\Users\clarence\Downloads\Data Collection\system_imports' --library-dir 'data\collected'
 ```
 
 Outputs: `TRAIN_NYC_HEADWAY_WAITS_part_*.csv` (every matched row with audit columns), an overview workbook, the manifest, and `TRAIN_NYC_HEADWAY_WAITS_TRAINING.csv`, a single compact file under the 25 MB upload limit. `--train-rows` sets its size (default 10,000; deterministic smallest-SHA-256 Record IDs; `0` = all rows). With 424 station categories, 10,000 rows train and evaluate in about 75 seconds. The library lists it as **NYC Train - TRAINING (headway waits)**.
@@ -156,4 +156,4 @@ Outputs: `TRAIN_NYC_HEADWAY_WAITS_part_*.csv` (every matched row with audit colu
 
 Choose and justify the interaction before looking at held-out results. Selecting it after comparing test scores is a form of overfitting.
 
-**Speed fix.** `variance_inflation` in `src/mlr_model.py` previously ran one regression per design column. With hundreds of station dummies, that took more than 5 minutes even for 2,000 rows. It now uses the exact identity VIF_j = [R⁻¹]_jj from one correlation-matrix inverse. It falls back to the per-column regressions when that matrix is near-singular. The values match the old method to about 1e-13.
+**Speed fix.** `variance_inflation` in `src/step4_5_training_and_prediction.py` previously ran one regression per design column. With hundreds of station dummies, that took more than 5 minutes even for 2,000 rows. It now uses the exact identity VIF_j = [R⁻¹]_jj from one correlation-matrix inverse. It falls back to the per-column regressions when that matrix is near-singular. The values match the old method to about 1e-13.

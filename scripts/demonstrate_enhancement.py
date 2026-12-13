@@ -20,9 +20,9 @@ sys.path.insert(0, str(ROOT))
 warnings.simplefilter("ignore")
 
 from src.config import ResearchConfig, TARGET  # noqa: E402
-from src.data_loader import split_dataset, validate_data  # noqa: E402
-from src.experiment import prepare_experiment, run_experiment  # noqa: E402
-from src.export import export_experiment  # noqa: E402
+from src.step1_dataset_collection import split_dataset, validate_data  # noqa: E402
+from src.proposed_algorithm import prepare_experiment, run_experiment  # noqa: E402
+from src.step8_return_results import export_experiment  # noqa: E402
 
 TRUE_INTERACTION = -0.003  # minutes per (passenger × vehicle/hour)
 TRUE_PEAK_INTERACTION = -0.002  # extra effect of the same product during peak periods (higher-order term)

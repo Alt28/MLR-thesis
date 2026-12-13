@@ -1,13 +1,14 @@
-"""Research decisions. Edit these values before an experiment; each run saves a copy.
+"""All the settings of the thesis in one place, grouped by the step of the Proposed Algorithm that uses them.
 
-Categorical severity mappings require explicit methodological approval; none are inferred.
-The example interactions are starting specifications, not validated findings.
+Each run saves a copy of its settings (STEP 8f), so a result can always be repeated.
 """
 from dataclasses import dataclass, field, asdict
 
 SCHEMA_VERSION = "station-calendar-v2"
-PREDICTORS = ("Passenger Volume", "Vehicle Frequency", "Station / Stop",
-              "Time of Day", "Day of Week", "Month of Year")
+
+# STEP 1a: the six predictor variables.
+PREDICTORS = ("Passenger Volume", "Vehicle Frequency", "Station / Stop",  # X1, X2, X3
+              "Time of Day", "Day of Week", "Month of Year")  # X4, X5, X6
 CATEGORICAL = ("Station / Stop", "Time of Day", "Day of Week", "Month of Year")
 NUMERICAL = ("Passenger Volume", "Vehicle Frequency")
 CATEGORY_VALUES = {
@@ -15,45 +16,54 @@ CATEGORY_VALUES = {
     "Day of Week": ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
     "Month of Year": ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"),
 }
-TARGET = "Actual Waiting Time"
+# STEP 1b: the dependent variable, in minutes.
+TARGET = "Actual Waiting Time"                              # y, in minutes
 ROW_ID = "Record ID"
-LABELS = ("Normal Operation", "Minor Delay", "Moderate Delay", "Severe Delay")
 
-TEST_SIZE = 0.20
-RANDOM_STATE = 42
+# STEP 1d: 80% training, 20% test, always the same rows because of the fixed seed.
+TEST_SIZE = 0.20                                            # 20% for testing
+RANDOM_STATE = 42                                           # the seed
 SPLIT_METHOD = "random"  # "grouped" keeps all observations of one station in a single partition.
 SPLIT_GROUP_COLUMN = ""  # Empty resolves Station / Stop; another group key can be explicitly configured.
-IQR_MULTIPLIER = 1.5
+
+# STEP 2 (SOLUTION 1): Lower Bound = Q1 - 1.5 x IQR, Upper Bound = Q3 + 1.5 x IQR.
+IQR_MULTIPLIER = 1.5                                        # the 1.5 in the formula
 IQR_COLUMNS = (*NUMERICAL, TARGET)
 # "cap": flagged training values are capped (winsorized) at the training IQR fences, and the same fences are applied
 # to the numeric predictors at prediction time; actual waits in the test set are never changed.
 # "review": values are kept unless a researcher records a correction or exclusion.
 IQR_TREATMENT = "cap"
+
+# STEP 3 (SOLUTION 2): the interaction terms.
 # Used when interaction_selection is "manual". Automatic screening of the NYC train and bus data selected
 # these same terms: the volume effect depends on service frequency, and that relation differs by time band.
 PAIRWISE_INTERACTIONS = [("Passenger Volume", "Vehicle Frequency")]
 HIGHER_ORDER_INTERACTIONS = [("Passenger Volume", "Vehicle Frequency", "Time of Day")]
 # "automatic": every pairwise and three-way term is screened by cross-validation on the IQR-controlled training rows
 # and the best pairwise and best three-way terms are used. "manual": use the terms listed above.
-INTERACTION_SELECTION = "automatic"
-CENTER_INTERACTIONS = True  # Numerical factors are centered at training means before forming interaction products.
+INTERACTION_SELECTION = "automatic"                         # "automatic" = try all combinations
+CENTER_INTERACTIONS = True                                  # subtract the training average before multiplying
 # Hierarchy principle: a selected higher-order term also brings in its missing lower-order interaction components,
 # so centering only reparametrizes the model and results do not depend on where each variable's zero lies.
 HIERARCHICAL_INTERACTIONS = True
-CV_FOLDS = 5
-CV_REPEATS = 10  # Repeated k-fold within the reviewed training partition; the test partition is never used.
+CV_FOLDS = 5                                                # 5-fold cross-validation
+CV_REPEATS = 10  # STEP 6, statistical check only. Repeated k-fold within the reviewed training partition; the test partition is never used.
+
+# STEP 7 (SOLUTION 3): severity scores and station conditions.
+LABELS = ("Normal Operation", "Minor Delay", "Moderate Delay", "Severe Delay")
 NUMERICAL_SEVERITY_DIRECTION = {
     "Passenger Volume": None,
     "Vehicle Frequency": None,
 }
 VEHICLE_FREQUENCY_UNIT = "vehicles/hour"  # Actual recorded operations in a documented window.
 # Predicted-wait bands (minutes) for the classification factor, scaled to observed urban rail waits (mostly 3-12 min).
-WAIT_THRESHOLDS = (5.0, 8.0, 12.0)
-STATION_THRESHOLDS = (0.75, 1.50, 2.25)
+WAIT_THRESHOLDS = (5.0, 8.0, 12.0)                          # up to 5 = 0, up to 8 = 1, up to 12 = 2, more than 12 = 3
+# Average score bands: below 0.75 Normal, below 1.50 Minor, below 2.25 Moderate, up to 3 Severe.
+STATION_THRESHOLDS = (0.75, 1.50, 2.25)                     # limits of the four conditions
 # Numerical directions only: adjusted additive OLS effects or marginal training correlations.
 # Neither option assigns categorical severity scores.
 SEVERITY_BASIS = "adjusted"
-NEGATIVE_WAIT_RULE = "clip_for_classification_only"
+NEGATIVE_WAIT_RULE = "clip_for_classification_only"         # a negative wait becomes 0 in STEP 7 only
 # "automatic": station and calendar categories score 0-3 from their mean training wait against the
 # training actual-wait quartiles. "manual": only approved researcher mappings are used.
 CATEGORY_SCORING = "automatic"

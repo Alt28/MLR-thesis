@@ -4,11 +4,11 @@ import pandas as pd
 import pytest
 from src.config import ResearchConfig, TARGET
 from conftest import declared_config as ResearchConfig
-from src.data_loader import split_dataset
-from src.experiment import prepare_experiment, run_experiment
-from src.export import export_experiment
-from src.station_classification import StationClassifier
-from src.validation import (_fold_splits, classification_agreement, corrected_resampled_ttest,
+from src.step1_dataset_collection import split_dataset
+from src.proposed_algorithm import prepare_experiment, run_experiment
+from src.step8_return_results import export_experiment
+from src.step7_station_classification import StationClassifier
+from src.step6_model_evaluation import (_fold_splits, classification_agreement, corrected_resampled_ttest,
                             paired_error_tests)
 
 UNITS = dict(vehicle_frequency_unit="vehicles/hour")

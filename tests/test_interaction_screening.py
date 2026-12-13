@@ -2,8 +2,8 @@
 import numpy as np
 import pandas as pd
 from conftest import declared_config
-from src.experiment import prepare_experiment, run_experiment
-from src.interaction_screening import screen_interactions
+from src.proposed_algorithm import prepare_experiment, run_experiment
+from src.step3_interaction_terms import screen_interactions
 
 
 def test_screening_lists_all_combinations_and_selects_the_best_pair(fixture_data):
@@ -25,7 +25,7 @@ def test_screening_lists_all_combinations_and_selects_the_best_pair(fixture_data
 
 
 def test_correlation_evidence_uses_training_rows_and_selected_factors(fixture_data):
-    from src.interaction_screening import correlation_evidence
+    from src.step3_interaction_terms import correlation_evidence
     data = fixture_data.copy()
     rng = np.random.default_rng(1)
     data["Passenger Volume"] = rng.uniform(10, 500, len(data))

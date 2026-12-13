@@ -8,8 +8,8 @@ import pandas as pd
 import pytest
 from backend.app.services.seed_runs import SEED_ROOT
 from src.config import TARGET
-from src.export import result_tables
-from src.mlr_model import MLRModels
+from src.step8_return_results import result_tables
+from src.step4_5_training_and_prediction import MLRModels
 
 ROOT = Path(__file__).resolve().parents[1]
 SEEDS = sorted(SEED_ROOT.glob("*/state.joblib"))

@@ -12,8 +12,8 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from .config import ROW_ID, TARGET, CATEGORY_VALUES
-from .data_loader import validate_data
+from src.config import ROW_ID, TARGET, CATEGORY_VALUES
+from src.step1_dataset_collection import validate_data
 
 BLOCK_MINUTES = 15
 WINDOW_BLOCKS = 4  # four completed 15-minute blocks = the 60-minute window W of Table 3.1
@@ -50,7 +50,7 @@ INSTRUCTIONS = [
     "Review and document the Time of Day boundaries in Lists before collecting data. They are not severity thresholds.",
     "Record counts and timestamps only. No passenger names or other identifying details are needed.",
     "Calendar and station categories are not ordered severity levels. Classification mappings need documented approval.",
-    "After collection run scripts/field_data.py build with this workbook. No source records are invented.",
+    "After collection run scripts/data_collection/field_data.py build with this workbook. No source records are invented.",
 ]
 
 

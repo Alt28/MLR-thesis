@@ -19,27 +19,27 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from backend.app.services.seed_runs import SEED_ROOT, LARGE_FILES  # noqa: E402
-from src.export import export_experiment  # noqa: E402
+from src.step8_return_results import export_experiment  # noqa: E402
 from src.config import SCHEMA_VERSION, TARGET  # noqa: E402
-from src.research_protocol import MAIN_COMPARISON, STUDY_ARMS, add_interaction_only, labeled_metrics  # noqa: E402
-from src.validation import condition_comparison, paired_error_tests  # noqa: E402
+from src.step3_interaction_terms import choose_interaction_terms  # noqa: E402
+from src.step4_5_training_and_prediction import MLRModels, predict_all_models  # noqa: E402
+from src.step6_model_evaluation import condition_comparison, controlled_comparison, paired_error_tests  # noqa: E402
 
 
 SCREENED = {}  # runs trained on the same rows with the same settings choose the same terms
 
 
-def screening_for(result):
-    from src.interaction_screening import screen_interactions
-    prepared, config = result.prepared, result.prepared.config
-    if config.interaction_selection != "automatic":
-        return None
+def interaction_only_model(result):
+    """Model D of this run: the saved one, or a new one for runs saved before Model D existed."""
+    prepared, config, study = result.prepared, result.prepared.config, result.study
     key = (prepared.source_hash, config.cv_folds, config.random_state, tuple(prepared.training.index))
-    if key not in SCREENED:
-        study = result.study
-        terms = [tuple(t) for t in study["metadata"].get("interaction_only_terms", [])] if "interaction_model" in study else None
-        SCREENED[key] = ((study["interaction_only_screening"], [t for t in terms if len(t) == 2], [t for t in terms if len(t) == 3])
-                         if terms is not None else screen_interactions(prepared.training, config))
-    return SCREENED[key]
+    if "interaction_model" in study:
+        SCREENED.setdefault(key, (study["interaction_model"].config, study.get("interaction_only_screening")))
+        return study["interaction_model"], study.get("interaction_only_screening")
+    if key not in SCREENED or config.interaction_selection != "automatic":
+        SCREENED[key] = choose_interaction_terms(prepared.training, config)
+    config_d, screening = SCREENED[key]
+    return MLRModels(config_d).fit(prepared.training, selection="enhanced"), screening
 
 
 def refresh(folder, seed, only_missing=False):
@@ -51,13 +51,14 @@ def refresh(folder, seed, only_missing=False):
             return print(f"{folder.name}: skipped (no controlled comparison saved)")
         raise SystemExit(f"{folder.name}: no completed result with a controlled comparison to refresh.")
     if only_missing and "interaction_model" in result.study:
-        screening_for(result)
+        interaction_only_model(result)
         return print(f"{folder.name}: already up to date")
-    study, before = result.study, result.study["metrics"].drop(columns="Model").copy()
-    study["metrics"] = labeled_metrics(study["metrics"])
-    study["metadata"]["arms"] = dict(STUDY_ARMS)
-    study["metadata"]["main_comparison"] = MAIN_COMPARISON
-    add_interaction_only(result.prepared, study, screening_for(result))
+    prepared, study = result.prepared, result.study
+    before = study["metrics"].drop(columns="Model").copy()
+    model_d, screening = interaction_only_model(result)
+    predictions = predict_all_models(prepared.test, study["original_model"], model_d, result.models.predict(prepared.test))
+    study.update(controlled_comparison(prepared, result.training, predictions, model_d.config),
+                 interaction_model=model_d, interaction_only_screening=screening)
     tests = result.validation["heldout_significance"]
     if "A vs D" not in set(tests["Comparison"]):
         result.validation["heldout_significance"] = pd.concat([tests, paired_error_tests(

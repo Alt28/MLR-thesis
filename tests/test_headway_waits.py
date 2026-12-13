@@ -7,7 +7,7 @@ import duckdb
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "data_collection"))
 from etl_headway_waits import service_hour_waits, training_sample
 
 

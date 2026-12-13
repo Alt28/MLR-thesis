@@ -4,11 +4,11 @@ import json
 from pathlib import Path
 import sys
 from src.config import ResearchConfig
-from src.data_loader import write_templates, inspect_dataset_bytes
-from src.experiment import prepare_experiment, run_experiment
-from src.export import export_experiment, spreadsheet_safe
-from src.station_classification import StationClassifier
-from src.irregularity_detection import review_bundle, read_review_bundle
+from src.step1_dataset_collection import write_templates, inspect_dataset_bytes
+from src.proposed_algorithm import prepare_experiment, run_experiment
+from src.step8_return_results import export_experiment, spreadsheet_safe
+from src.step7_station_classification import StationClassifier
+from src.step2_irregularity_detection import review_bundle, read_review_bundle
 
 
 def launch_web(host="127.0.0.1", port=8000, open_browser=True):

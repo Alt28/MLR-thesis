@@ -1,5 +1,5 @@
 import pytest
-from src.measurements import observed_frequency, scheduled_frequency
+from measurements import observed_frequency, scheduled_frequency
 
 
 def test_frequency_measurements_have_explicit_basis():

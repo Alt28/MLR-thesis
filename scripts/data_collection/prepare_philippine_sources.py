@@ -10,9 +10,9 @@ import re
 import sys
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from src.measurements import scheduled_frequency
+from measurements import scheduled_frequency
 from src.config import PREDICTORS, TARGET
 
 BASE = ROOT / 'data' / 'philippine_sources'

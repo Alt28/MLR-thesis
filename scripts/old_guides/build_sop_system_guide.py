@@ -6,7 +6,7 @@ from PIL import Image
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'outputs/sop_system_guide'
 ASSETS = OUT / 'assets'
 STEM = 'System_SOP_1_to_3_Illustrated_Guide'

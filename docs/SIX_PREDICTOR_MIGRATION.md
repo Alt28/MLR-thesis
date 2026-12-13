@@ -105,16 +105,14 @@ See [validation record](VALIDATION.md) for the executed checks. Historical illus
 
 - `main.py`
 - `src/config.py`
-- `src/data_loader.py`
-- `src/dataset_units.py`
-- `src/experiment.py`
-- `src/export.py`
-- `src/field_collection.py`
-- `src/interaction_terms.py`
-- `src/irregularity_detection.py`
-- `src/mlr_model.py`
-- `src/station_classification.py`
-- `src/transport_metadata.py`
+- `src/proposed_algorithm.py` (was `experiment.py`)
+- `src/step1_dataset_collection.py` (was `data_loader.py`, `dataset_units.py`, `transport_metadata.py`)
+- `src/step2_irregularity_detection.py` (was `irregularity_detection.py`)
+- `src/step3_interaction_terms.py` (was `interaction_terms.py`)
+- `src/step4_5_training_and_prediction.py` (was `mlr_model.py`)
+- `src/step7_station_classification.py` (was `station_classification.py`)
+- `src/step8_return_results.py` (was `export.py`)
+- `scripts/data_collection/field_collection.py` (was `src/field_collection.py`)
 
 ### API and saved experiments
 
@@ -176,5 +174,5 @@ See [validation record](VALIDATION.md) for the executed checks. Historical illus
 - `docs/study-guide/Chapters_3_to_5_Illustrated_Study_Guide.md`
 - `docs/study-guide/README.md`
 - `scripts/README.md`
-- `scripts/chapter_3_to_5_guide_content.md`
+- `scripts/old_guides/chapter_3_to_5_guide_content.md`
 

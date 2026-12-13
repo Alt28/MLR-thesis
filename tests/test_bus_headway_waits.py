@@ -7,7 +7,7 @@ import duckdb
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "data_collection"))
 from etl_bus_headway_waits import KX, KY, LAT0, load_positions, passages, stop_geometry
 
 SPEED = 5.0          # metres per second, northbound

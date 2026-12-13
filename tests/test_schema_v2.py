@@ -11,12 +11,12 @@ from fastapi.testclient import TestClient
 
 from backend.app.main import create_app
 from src.config import ResearchConfig, SCHEMA_VERSION, PREDICTORS, NUMERICAL, CATEGORICAL, TARGET
-from src.data_loader import inspect_dataset_bytes, load_prediction_dataset_bytes, validate_data
-from src.experiment import prepare_experiment, run_experiment
-from src.interaction_terms import FeatureBuilder
-from src.irregularity_detection import fit_iqr
-from src.mlr_model import MLRModels
-from src.station_classification import StationClassifier, UNDEFINED, INSUFFICIENT
+from src.step1_dataset_collection import inspect_dataset_bytes, load_prediction_dataset_bytes, validate_data
+from src.proposed_algorithm import prepare_experiment, run_experiment
+from src.step3_interaction_terms import FeatureBuilder
+from src.step2_irregularity_detection import fit_iqr
+from src.step4_5_training_and_prediction import MLRModels
+from src.step7_station_classification import StationClassifier, UNDEFINED, INSUFFICIENT
 from conftest import classification_config, declared_config
 
 
@@ -189,7 +189,7 @@ def test_source_audit_preserves_ids_without_similarity_join(fixture_data):
         audit.to_excel(writer, sheet_name='Source_Audit', index=False)
     loaded = inspect_dataset_bytes('audited.xlsx', stream.getvalue())
     assert [r['Record ID'] for r in loaded['preview']] == ['SOURCE-A', 'SOURCE-B', 'SOURCE-C']
-    from src.data_loader import attach_source_audit
+    from src.step1_dataset_collection import attach_source_audit
     with pytest.raises(ValueError, match='shared observation ID'):
         attach_source_audit(data, audit.drop(columns='Six-column CSV row number'))
     with pytest.raises(ValueError, match='unique'):
@@ -224,7 +224,7 @@ def test_blank_optional_template_metadata_can_be_declared_later(fixture_data):
 
 
 def test_template_update_never_erases_observations(tmp_path, fixture_data):
-    from src.data_loader import write_templates
+    from src.step1_dataset_collection import write_templates
     path = tmp_path / 'transportation_template.csv'
     original = content(fixture_data, 'csv')
     path.write_bytes(original)

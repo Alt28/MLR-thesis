@@ -10,9 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.main import create_app
-from src.data_loader import inspect_dataset_bytes, load_prediction_dataset_bytes
+from src.step1_dataset_collection import inspect_dataset_bytes, load_prediction_dataset_bytes
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "data_collection"))
 from etl_system_export import SystemExport, observation, local_hour_status
 import collect_real_bus_train_six_predictors_v2 as collector
 

@@ -1,6 +1,16 @@
 # Research utilities
 
-Current-schema commands are main.py (template, inspect, run) and scripts/field_data.py (new, build). Their inputs follow docs/SIX_PREDICTOR_MIGRATION.md.
+The Proposed Algorithm is in `src/`, not here. This folder has helper programs only:
+
+- `build_code_guide.py` writes `CODE_GUIDE.md` (the exact line of each thesis step).
+- `build_seed_runs.py`, `refresh_saved_runs.py` prepare the saved trainings shown on the website.
+- `demonstrate_enhancement.py`, `package_source.py` are for the demonstration and the source ZIP.
+- `data_collection/` collected and prepared the datasets.
+- `old_guides/` built the older illustrated guides.
+
+The script names below without a folder are in `data_collection/` or `old_guides/`.
+
+Current-schema commands are main.py (template, inspect, run) and scripts/data_collection/field_data.py (new, build). Their inputs follow docs/SIX_PREDICTOR_MIGRATION.md.
 
 `collect_real_bus_train_six_predictors_v2.py` now includes system import exports through `etl_system_export.py`. Install the optional `requirements-etl.txt` dependencies and follow [the collected data guide](../docs/COLLECTED_DATA_IMPORT.md). It preserves unknown waiting times, keeps unverified bus frequency blank, and can register bounded CSV parts and audited Excel overviews in the local Dataset Library.
 

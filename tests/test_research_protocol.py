@@ -4,8 +4,8 @@ import pandas as pd
 import pytest
 from src.config import ResearchConfig, TARGET
 from conftest import declared_config as ResearchConfig
-from src.experiment import prepare_experiment, run_experiment
-from src.research_protocol import source_declarations
+from src.proposed_algorithm import prepare_experiment, run_experiment
+from src.step1_dataset_collection import source_declarations
 
 
 def test_no_review_change_does_not_claim_iqr_improvement(fixture_data):

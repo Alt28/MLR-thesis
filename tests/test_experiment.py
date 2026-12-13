@@ -4,10 +4,10 @@ import pandas as pd
 import pytest
 from src.config import ResearchConfig, TARGET
 from conftest import declared_config as ResearchConfig
-from src.experiment import prepare_experiment, run_experiment
-from src.export import export_experiment, spreadsheet_safe
-from src.evaluation import metrics
-from src.station_classification import aggregate_station_scores
+from src.proposed_algorithm import prepare_experiment, run_experiment
+from src.step8_return_results import export_experiment, spreadsheet_safe
+from src.step6_model_evaluation import metrics
+from src.step7_station_classification import aggregate_station_scores
 
 
 def test_complete_export(tmp_path, fixture_data):

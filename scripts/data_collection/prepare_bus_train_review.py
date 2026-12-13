@@ -15,7 +15,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DOWNLOADS = Path.home() / 'Downloads'
 OUT = ROOT / 'outputs/bus_train_data_review_2026-11-19'
 OUT.mkdir(parents=True, exist_ok=True)

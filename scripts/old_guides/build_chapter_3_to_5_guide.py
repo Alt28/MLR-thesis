@@ -22,12 +22,12 @@ from docx.enum.table import WD_TABLE_ALIGNMENT, WD_CELL_VERTICAL_ALIGNMENT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "outputs/chapter_3_to_5_plain_language_guide_2026-11-20"
 ASSETS = OUT / "assets"
 DOWNLOADS = Path.home() / "Downloads"
 RUN = ROOT / "outputs/20261119T145502_187046Z_a4706e"
-CONTENT = ROOT / "scripts/chapter_3_to_5_guide_content.md"
+CONTENT = ROOT / "scripts/old_guides/chapter_3_to_5_guide_content.md"
 STEM = "Chapters_3_to_5_Illustrated_Study_Guide"
 NAVY = "17344F"
 TEAL = "117C83"

@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts' / 'data_collection'))
 from build_collector_folder import build
 from collector_launcher import settings, command
 
