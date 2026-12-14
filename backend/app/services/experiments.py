@@ -118,7 +118,7 @@ class ExperimentStore:
         path.write_bytes(content)
         try:
             config = ResearchConfig(**documented_units(path))
-            prepared = prepare_experiment(path, config)
+            prepared = prepare_experiment(path, config)  # go to prepare_experiment() in proposed_algorithm.py (Stop 12)
         except Exception as exc:
             path.unlink(missing_ok=True)
             folder.rmdir()
@@ -342,7 +342,7 @@ class ExperimentStore:
         keep = ~ids.isin(fitted_ids)
         result = {"rows": int(keep.sum()), "excluded_training_rows": int((~keep).sum()), "arms": {}, "tests": {}, "classification": {}}
         if keep.sum() < 2:
-            return result
+            return result  # back to ExperimentStore.predict() in experiments.py, line 470
         y = actual[keep]
         columns = {"A": TRADITIONAL_WAIT, "B": "Baseline Predicted Waiting Time",
                    "D": INTERACTION_WAIT, "C": "Enhanced Predicted Waiting Time"}
@@ -370,7 +370,7 @@ class ExperimentStore:
         clean = lambda v: None if v is None or pd.isna(v) else float(v)
         result["arms"] = {arm: {k: clean(v) for k, v in m.items()} for arm, m in result["arms"].items()}
         result["classification"] = {k: {m: clean(v) for m, v in d.items()} for k, d in result["classification"].items()}
-        return result
+        return result  # back to ExperimentStore.predict() in experiments.py, line 470
 
     @staticmethod
     def _prediction_sop_summary(s, data, predictions, classified):
@@ -438,7 +438,7 @@ class ExperimentStore:
                 raise HTTPException(409, "Complete both model fits before predicting new observations.")
             if getattr(s["result"].classifier, "method_version", 1) != CLASSIFICATION_VERSION:
                 raise HTTPException(409, "Re-run the analysis to update the saved classification rules before predicting.")
-            data = load_prediction_dataset_bytes(name, content, allow_actual=True)
+            data = load_prediction_dataset_bytes(name, content, allow_actual=True)  # go to load_prediction_dataset_bytes() in step1_dataset_collection.py (Stop 156)
             # Recorded waits never enter either model; they only score the predictions afterwards.
             actual = data.pop(TARGET) if TARGET in data else None
             mode = dataset_mode(data)
@@ -453,7 +453,7 @@ class ExperimentStore:
             if "Transport Mode" not in data:
                 data["Transport Mode"] = mode.title()
             # STEP 2d, STEP 5 and STEP 7 with the saved models; see src/proposed_algorithm.py.
-            predictions, classified = predict_new_observations(s["result"], data)
+            predictions, classified = predict_new_observations(s["result"], data)  # go to predict_new_observations() in proposed_algorithm.py (Stop 158)
             originals = data.copy()
             originals = originals.rename(columns={
                 column: f"Source metadata: {column}"
@@ -467,7 +467,7 @@ class ExperimentStore:
             station_summary, station_aggregation = aggregate_station_scores(
                 output, s["prepared"].config.station_thresholds)
             sop_summary = self._prediction_sop_summary(s, data, predictions, classified)
-            sop_summary["evaluation"] = None if actual is None else self._prediction_evaluation(s, data, predictions, actual)
+            sop_summary["evaluation"] = None if actual is None else self._prediction_evaluation(s, data, predictions, actual)  # go to ExperimentStore._prediction_evaluation() in experiments.py (Stop 162)
             return {
                 "sop_summary": sop_summary,
                 "columns": list(output.columns), "rows": records(output),
@@ -484,7 +484,7 @@ class ExperimentStore:
             s = self.get(sid)
             self.check(s, request.revision)
             if getattr(request, "declare_inputs", False):
-                self._declare_inputs(s)
+                self._declare_inputs(s)  # go to ExperimentStore._declare_inputs() in experiments.py (Stop 48)
             require_training_declarations(s["prepared"])
             if not s["approved"] and not request.approve_interactions:
                 raise HTTPException(409, "Approve the selected interaction terms before analysis.")
@@ -502,13 +502,13 @@ class ExperimentStore:
                                     "interaction_specification_approved": True})
                 s.update(decisions=decisions, approved=True)
                 self.save(s)
-            return self.train(sid, TrainingRequest(revision=s["revision"], selection="both"))
+            return self.train(sid, TrainingRequest(revision=s["revision"], selection="both"))  # go to ExperimentStore.train() in experiments.py (Stop 51)
 
     def _declare_inputs(self, s):
         p = s["prepared"]
         c = p.config
         if c.observed_targets_confirmed and c.prediction_inputs_available:
-            return
+            return  # back to ExperimentStore.analyze() in experiments.py, line 487
         notes = dict(c.research_notes)
         if notes.get("source_type", "unknown") == "unknown":
             notes["source_type"] = "recorded"

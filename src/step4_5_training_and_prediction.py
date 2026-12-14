@@ -81,13 +81,13 @@ class MLRModels:
         for col, categories in self.features.categories.items():
             if len(categories) == 1:
                 self.warnings.append(f"{col}: only one training category, so its contrast and corresponding interactions cannot be estimated.")
-        return self
+        return self  # back to run_experiment() in proposed_algorithm.py, line 103
 
     def predict(self, data, strict_categories=False):
         """STEP 5. Predicted waiting time in minutes = b0 + b1X1 + ... using the trained coefficients."""
         if getattr(self, "schema_version", None) != SCHEMA_VERSION:
             raise ValueError("Incompatible saved model schema. Train new models using the current six predictors.")
-        unknown = self.features.unknown_categories(data)
+        unknown = self.features.unknown_categories(data)  # go to FeatureBuilder.unknown_categories() in step3_interaction_terms.py (Stop 96)
         if strict_categories and unknown.ne("").any():
             raise ValueError("Unseen station or category: " + "; ".join(unknown[unknown.ne("")].unique()[:5]) +
                              ". This model has no fitted contrast for these values. Use a model trained on these stations/categories or retrain with recorded waits.")
@@ -105,7 +105,7 @@ class MLRModels:
             if TARGET in data:
                 output[f"{prefix} Error (actual - predicted)"] = data[TARGET] - prediction  # error = actual - predicted
         output["Unseen Categories"] = unknown
-        return output
+        return output  # back to run_experiment() in proposed_algorithm.py, line 115
 
     def interaction_breakdown(self, data):
         """How each interaction term of the Enhanced MLR enters the prediction of one observation.
@@ -205,7 +205,7 @@ def predict_all_models(test, traditional, interaction_only, predictions):
         table[f"{arm} Error (actual - predicted)"] = table[TARGET] - table[f"{arm} Predicted Wait"]  # error = actual - predicted
     table["D Predicted Wait"] = interaction_only.predict(test)["Enhanced Predicted Waiting Time"]  # Model D: MLR + Interaction Terms
     table["D Error (actual - predicted)"] = table[TARGET] - table["D Predicted Wait"]
-    return table
+    return table  # back to run_experiment() in proposed_algorithm.py, line 116
 
 
 # ==================================================================================================
@@ -222,7 +222,7 @@ def ols_inference(x, y, model):
     estimates = np.concatenate([[model.intercept_], model.coef_])
     empty = {"Std. Error": np.nan, "t Statistic": np.nan, "p-value": np.nan, "95% CI Lower": np.nan, "95% CI Upper": np.nan}
     if rank < width or df <= 0:
-        return [dict(empty) for _ in estimates], df
+        return [dict(empty) for _ in estimates], df  # back to MLRModels.fit() in step4_5_training_and_prediction.py, line 68
     residuals = np.asarray(y, dtype=float) - model.predict(x)
     sigma2 = float(residuals @ residuals) / df
     covariance = sigma2 * np.linalg.pinv(design.T @ design)
@@ -235,7 +235,7 @@ def ols_inference(x, y, model):
             rows.append({"Std. Error": error, "t Statistic": t_value,
                          "p-value": float(2 * stats.t.sf(abs(t_value), df)) if np.isfinite(t_value) else np.nan,
                          "95% CI Lower": estimate - critical * error, "95% CI Upper": estimate + critical * error})
-    return rows, df
+    return rows, df  # back to MLRModels.fit() in step4_5_training_and_prediction.py, line 68
 
 
 def variance_inflation(x):

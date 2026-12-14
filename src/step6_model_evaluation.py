@@ -63,7 +63,7 @@ def metrics(actual, predicted):
     # R² is undefined for fewer than two observations or a constant actual wait.
     r2 = float(r2_score(actual, predicted)) if len(actual) >= 2 and np.ptp(actual) > 0 else float("nan")
     # RMSE = square root of the MSE, so it is in minutes.
-    return {"MSE": mse, "RMSE": math.sqrt(mse), "MAE": float(mean_absolute_error(actual, predicted)), "R2": r2}
+    return {"MSE": mse, "RMSE": math.sqrt(mse), "MAE": float(mean_absolute_error(actual, predicted)), "R2": r2}  # back to controlled_comparison() in step6_model_evaluation.py, line 84
 
 
 # ==================================================================================================
@@ -102,7 +102,7 @@ def controlled_comparison(prepared, controlled, predictions, interaction_config)
         "interaction_only_terms": [list(t) for t in (*interaction_config.pairwise_interactions,
                                                      *interaction_config.higher_order_interactions)],
     }
-    return {"metrics": scores, "comparisons": differences, "predictions": predictions, "metadata": metadata}
+    return {"metrics": scores, "comparisons": differences, "predictions": predictions, "metadata": metadata}  # back to run_experiment() in proposed_algorithm.py, line 122
 
 
 def _comparison(scores, before, after, question, identical_data=False):
@@ -112,7 +112,7 @@ def _comparison(scores, before, after, question, identical_data=False):
     outcome = "Effectively equal error" if equal else "Lower error" if second["MSE"] < first["MSE"] else "Higher error"
     if before == "A" and after == "B" and identical_data:
         outcome = "No training data changed; IQR benefit was not demonstrated"
-    return {"Comparison": f"{before} vs {after}", "Question": question,
+    return {"Comparison": f"{before} vs {after}", "Question": question,  # back to controlled_comparison() in step6_model_evaluation.py, line 87
             "MSE reduction": first["MSE"] - second["MSE"],  # positive = lower error
             "RMSE reduction (min)": first["RMSE"] - second["RMSE"],
             "MAE reduction (min)": first["MAE"] - second["MAE"],
@@ -140,7 +140,7 @@ def compare_models(actual, predictions):
         conclusion = "Enhanced MLR has lower held-out MSE and RMSE in this experiment."
     else:
         conclusion = "Enhanced MLR has higher held-out MSE and RMSE in this experiment."
-    return table, differences, conclusion
+    return table, differences, conclusion  # back to run_experiment() in proposed_algorithm.py, line 124
 
 
 def metrics_by_mode(prepared, predictions, transport_modes):
@@ -156,7 +156,7 @@ def metrics_by_mode(prepared, predictions, transport_modes):
                 **metrics(prepared.test.loc[selected, TARGET],
                           predictions.loc[selected, f"{prefix} Predicted Waiting Time"]),
             })
-    return pd.DataFrame(rows, columns=["Transport Mode", "Model", "Test Rows", *METRICS])
+    return pd.DataFrame(rows, columns=["Transport Mode", "Model", "Test Rows", *METRICS])  # back to run_experiment() in proposed_algorithm.py, line 125
 
 
 # ==================================================================================================
@@ -200,7 +200,7 @@ def classification_agreement(classifier, test, predicted_classification):
         {"Measure": "Waiting-time factor agreement (%)", "Value": 100 * float((wait_actual == wait_predicted).mean()),
          "Note": "Agreement of the predicted-wait severity score alone, across all test observations."},
     ])
-    return summary, confusion
+    return summary, confusion  # back to validation_report() in step6_model_evaluation.py, line 238
 
 
 def condition_comparison(classifier, test, study_predictions, enhanced_agreement):
@@ -211,7 +211,7 @@ def condition_comparison(classifier, test, study_predictions, enhanced_agreement
     enh = enhanced_agreement.set_index("Measure")["Value"]
     trad = trad_summary.set_index("Measure")["Value"]
     keep = ["Exact agreement (%)", "Agreement within one condition level (%)", "Cohen's kappa", "Linear-weighted Cohen's kappa", "Waiting-time factor agreement (%)"]
-    return pd.DataFrame([{"Measure": m, "Traditional MLR": trad.get(m), "Enhanced MLR": enh.get(m)} for m in keep])
+    return pd.DataFrame([{"Measure": m, "Traditional MLR": trad.get(m), "Enhanced MLR": enh.get(m)} for m in keep])  # back to validation_report() in step6_model_evaluation.py, line 241
 
 
 # ==================================================================================================
@@ -229,7 +229,7 @@ def validation_report(prepared, training, models, classifier, predictions, study
              ("A", "C", "Combined workflow comparison", "A Predicted Wait", "C Predicted Wait")]
     if "D Predicted Wait" in study["predictions"]:
         pairs.append(("A", "D", "Effect of interaction terms without IQR control", "A Predicted Wait", "D Predicted Wait"))
-    report["heldout_significance"] = paired_error_tests(study["predictions"][TARGET], study["predictions"], pairs)
+    report["heldout_significance"] = paired_error_tests(study["predictions"][TARGET], study["predictions"], pairs)  # go to paired_error_tests() in step6_model_evaluation.py (Stop 133)
     try:
         folds, summary, test, metadata = cross_validate(training, prepared.config)  # 5 folds, repeated 10 times
         report.update(cv_folds=folds, cv_summary=summary, cv_significance=test, cv_metadata=metadata)
@@ -280,7 +280,7 @@ def paired_error_tests(actual, predictions, pairs):
             result = "Identical predictions; no difference to test" if identical else _verdict(
                 p_value, base["Mean Squared-Error Difference (first − second)"], second)
             rows.append({**base, "Test": test, "Statistic": statistic, "p-value": p_value, "Result": result})
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows)  # back to validation_report() in step6_model_evaluation.py, line 232
 
 
 def cross_validate(training, config):
@@ -326,7 +326,7 @@ def cross_validate(training, config):
     metadata = {"design": f"{design} repeated k-fold", "folds": int(folds.Fold.max()), "repeats": int(folds.Repeat.max()),
                 "fitted_folds": len(folds), "failed_folds": failures, "seed": config.random_state,
                 "partition": "reviewed training partition only; test observations are never used"}
-    return folds, pd.DataFrame(summary), test, metadata
+    return folds, pd.DataFrame(summary), test, metadata  # back to validation_report() in step6_model_evaluation.py, line 234
 
 
 def _fold_splits(training, config):

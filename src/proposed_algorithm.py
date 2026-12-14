@@ -43,7 +43,7 @@ from .step8_return_results import run_warnings
 
 def prepare_experiment(source, config):
     """Runs when a dataset is uploaded: STEP 1, STEP 2a and STEP 2b."""
-    config = deepcopy(config).validate()
+    config = deepcopy(config).validate()  # go to ResearchConfig.validate() in config.py (Stop 13)
 
     # ------------------------------------------------------------------------------------------------
     # STEP 1. DATASET COLLECTION
@@ -58,7 +58,7 @@ def prepare_experiment(source, config):
         data = load_dataset(source)                         # go to load_dataset() in step1_dataset_collection.py
         source_name = str(source.resolve())
         source_hash = sha256(source.read_bytes()).hexdigest()
-    check_transport_mode(data, config)
+    check_transport_mode(data, config)  # go to check_transport_mode() in proposed_algorithm.py (Stop 28)
     # 1c. X and y are separated by organize_x_and_y() when the models are trained (Step 4).
     # 1d. Divide the dataset: 80% training, 20% test, random seed 42.
     train, test = split_dataset(data, config)               # go to split_dataset() in step1_dataset_collection.py
@@ -72,7 +72,7 @@ def prepare_experiment(source, config):
     flags = flag_irregularities(train, bounds)              # go to flag_irregularities() in step2_irregularity_detection.py
 
     return PreparedExperiment(config, data, train, test, bounds, flags, source_name, source_hash,
-                              source_declarations(source, config.research_notes))
+                              source_declarations(source, config.research_notes))  # go to source_declarations() in step1_dataset_collection.py (Stop 40)
 
 
 def run_experiment(prepared, decisions=None):
@@ -121,7 +121,7 @@ def run_experiment(prepared, decisions=None):
     # 6a, 6b, 6c, 6d. MSE and RMSE of the four models; A vs B, A vs D and A vs C.
     study = controlled_comparison(prepared, capped_training, all_predictions, config_d)  # go to step6_model_evaluation.py
     study.update(original_model=traditional, interaction_model=interaction_only, interaction_only_screening=screening_d)
-    metrics, comparison, conclusion = compare_models(prepared.test[TARGET], predictions)
+    metrics, comparison, conclusion = compare_models(prepared.test[TARGET], predictions)  # go to compare_models() in step6_model_evaluation.py (Stop 109)
     mode_metrics = metrics_by_mode(prepared, predictions, transport_labels(prepared.test, config)[0])
 
     # ------------------------------------------------------------------------------------------------
@@ -137,10 +137,10 @@ def run_experiment(prepared, decisions=None):
     # ------------------------------------------------------------------------------------------------
     # STEP 8. RETURN THE RESULT (tables and files are made by step8_return_results.py)
     # ------------------------------------------------------------------------------------------------
-    output = join_columns(prepared.test, predictions, classified)
+    output = join_columns(prepared.test, predictions, classified)  # go to join_columns() in proposed_algorithm.py (Stop 138)
     station_summary, station_aggregation = aggregate_station_scores(output, config.station_thresholds)  # go to step7_station_classification.py
     warnings = run_warnings(prepared, audit, models, output, study, validation)  # go to run_warnings() in step8_return_results.py
-    return ExperimentResult(prepared, capped_training, audit, models, classifier, output, metrics, comparison,
+    return ExperimentResult(prepared, capped_training, audit, models, classifier, output, metrics, comparison,  # back to ExperimentStore._train_job() in experiments.py, line 544
                             conclusion, warnings, study, mode_metrics, station_summary, station_aggregation, validation)
 
 
@@ -160,7 +160,7 @@ def predict_new_observations(result, data):
 
     # STEP 7. Station condition from the six predictors and the Enhanced prediction.
     classified = result.classifier.classify(data, predictions["Enhanced Predicted Waiting Time"])  # go to step7_station_classification.py
-    return predictions, classified
+    return predictions, classified  # back to ExperimentStore.predict() in experiments.py, line 456
 
 
 # ==================================================================================================
@@ -170,7 +170,7 @@ def predict_new_observations(result, data):
 
 def check_transport_mode(data, config):
     """Bus and train data are never mixed in one model."""
-    mode = dataset_mode(data)
+    mode = dataset_mode(data)  # go to dataset_mode() in step1_dataset_collection.py (Stop 29)
     declared = config.research_notes.get("transport_mode", "unknown")
     if declared == "mixed" or (mode != "unknown" and declared not in ("unknown", mode)):
         raise ValueError("Bus and Train require separate models. The declared mode must match the dataset.")
@@ -192,7 +192,7 @@ def join_columns(rows, predictions, classified):
     """One table: the observation, its predictions, and its station condition."""
     rows = rows.rename(columns={column: f"Source metadata: {column}" for column in rows.columns
                                 if column in predictions or column in classified})
-    return pd.concat([rows, predictions, classified], axis=1)
+    return pd.concat([rows, predictions, classified], axis=1)  # back to run_experiment() in proposed_algorithm.py, line 140
 
 
 @dataclass

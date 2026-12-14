@@ -41,7 +41,7 @@ def numerical_severity(values, quartiles, direction="higher"):
     if direction not in ("higher", "lower"):
         raise ValueError("Numerical severity direction must be higher or lower.")
     scores = np.searchsorted(np.asarray(quartiles, dtype=float), np.asarray(values, dtype=float), side="left")  # 0, 1, 2 or 3
-    return scores if direction == "higher" else 3 - scores
+    return scores if direction == "higher" else 3 - scores  # back to StationClassifier.classify() in step7_station_classification.py, line 226
 
 
 def waiting_time_severity(predictions, thresholds=WAIT_THRESHOLDS):
@@ -81,7 +81,7 @@ class StationClassifier:
         self.thresholds.columns = ["Q1", "Q2", "Q3"]
         self.thresholds.index.name = "Factor"
         self.target_quartiles = training[TARGET].quantile([.25, .5, .75], interpolation="linear").to_numpy(dtype=float)  # Q1, Q2, Q3 of the actual waits
-        self.target_status = variation_status(training[TARGET], self.target_quartiles)
+        self.target_status = variation_status(training[TARGET], self.target_quartiles)  # go to variation_status() in step7_station_classification.py (Stop 113)
         self.basis = getattr(self.config, "severity_basis", "adjusted")
         self.adjusted = (adjusted_effects(training, self.config) if self.basis == "adjusted" and self.target_status == "Valid"
                          else {"available": False, "reason": "Marginal basis selected." if self.basis == "marginal"
@@ -176,7 +176,7 @@ class StationClassifier:
     def _rule_record(self, training):
         """The rules of this run, saved with the results (STEP 8f)."""
         adjusted_factors = self.adjusted["factors"] if self.adjusted["available"] else {}
-        return {
+        return {  # back to StationClassifier.fit() in step7_station_classification.py, line 91
             "classification_approved": self.config.classification_approved,
             "category_scoring": self.config.category_scoring,
             "category_method": ("Automatic: each station/calendar category scores 0-3 by placing its mean reviewed-training "
@@ -239,7 +239,7 @@ class StationClassifier:
         output["Multi-Factor Station Score"] = output[severity_columns].sum(axis=1, min_count=7).div(7).where(complete)
         # STEP 7d: score -> Normal Operation, Minor Delay, Moderate Delay or Severe Delay.
         output["Overall Station Classification"] = output["Multi-Factor Station Score"].map(
-            lambda score: station_label(score, self.config.station_thresholds) if pd.notna(score) else "Pending configuration")
+            lambda score: station_label(score, self.config.station_thresholds) if pd.notna(score) else "Pending configuration")  # go to station_label() in step7_station_classification.py (Stop 129)
         reasons = []
         for rid in observations.index:
             missing = [f"{col}: {output.at[rid, col + ' Classification Status']}" for col in PREDICTORS
@@ -266,7 +266,7 @@ def category_evidence(training):
         grouped = grouped.reset_index().rename(columns={"count": "Training Count", "mean": "Mean Actual Wait", "median": "Median Actual Wait"})
         grouped.insert(0, "Factor", col)
         frames.append(grouped)
-    return pd.concat(frames, ignore_index=True)
+    return pd.concat(frames, ignore_index=True)  # back to StationClassifier._fit_category_rules() in step7_station_classification.py, line 142
 
 
 def adjusted_effects(training, config):
@@ -307,7 +307,7 @@ def adjusted_effects(training, config):
             effects = {builder.categories[col][0]: 0.0}
             effects.update({category: float(beta[p]) for category, p in zip(builder.categories[col][1:], positions)})
             factors[col] = {"effects": effects, "p_value": p_value}
-    return {"available": True, "reason": None, "factors": factors, "residual_df": df}
+    return {"available": True, "reason": None, "factors": factors, "residual_df": df}  # back to StationClassifier.fit() in step7_station_classification.py, line 86
 
 
 def variation_status(values, quartiles):
@@ -320,7 +320,7 @@ def variation_status(values, quartiles):
     if len(np.unique(values)) < 2 or np.ptp(values) <= tolerance:
         return INSUFFICIENT
     q_tolerance = VARIATION_ATOL + VARIATION_RTOL * float(np.max(np.abs(quartiles)))
-    return INSUFFICIENT if np.ptp(quartiles) <= q_tolerance else "Valid"
+    return INSUFFICIENT if np.ptp(quartiles) <= q_tolerance else "Valid"  # back to StationClassifier.fit() in step7_station_classification.py, line 84
 
 
 # ==================================================================================================
@@ -367,7 +367,7 @@ def aggregate_station_scores(predictions, thresholds=STATION_THRESHOLDS, station
     summary["Overall Station Classification"] = summary["Mean Multi-Factor Station Score"].map(
         lambda score: station_label(score, thresholds) if pd.notna(score) else "Pending configuration")
     summary = summary[columns]
-    return summary, {
+    return summary, {  # back to run_experiment() in proposed_algorithm.py, line 141
         "available": True, "grouping_column": source_column, "reason": None,
         "station_count": len(summary), "ungrouped_records": int((~has_identifier).sum()),
         "aggregation": "Mean of classifiable held-out observation scores per station; unresolved records are counted, not scored.",

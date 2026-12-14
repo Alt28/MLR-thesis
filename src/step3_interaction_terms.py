@@ -38,7 +38,7 @@ def choose_interaction_terms(training, config):
     if config.interaction_selection != "automatic":
         return config, None
     table, pairwise, three_way = screen_interactions(training, config)  # try all the combinations
-    return replace(config, pairwise_interactions=pairwise, higher_order_interactions=three_way), table
+    return replace(config, pairwise_interactions=pairwise, higher_order_interactions=three_way), table  # back to run_experiment() in proposed_algorithm.py, line 93
 
 
 def screen_interactions(training, config):
@@ -80,7 +80,7 @@ def screen_interactions(training, config):
             selected[order] = tuple(table.at[best, "Interaction"].split(" × "))
     pairwise = [selected["pairwise"]] if "pairwise" in selected else []
     three_way = [selected["three-way"]] if "three-way" in selected else []
-    return table[SCREEN_COLUMNS], pairwise, three_way
+    return table[SCREEN_COLUMNS], pairwise, three_way  # back to choose_interaction_terms() in step3_interaction_terms.py, line 40
 
 
 def _cv_mse(training, config, folds):
@@ -117,7 +117,7 @@ def interaction_specification(config):
                         seen.add(frozenset(part))
     for term in terms:
         term["order"] = "pairwise" if len(term["factors"]) == 2 else "higher-order"
-    return terms
+    return terms  # back to FeatureBuilder.fit() in step3_interaction_terms.py, line 143
 
 
 class FeatureBuilder:
@@ -140,7 +140,7 @@ class FeatureBuilder:
         self.interaction_columns = {}
         self.hierarchy_columns = set()
         # STEP 3d: list the product columns to add, for example Passenger Volume × Vehicle Frequency.
-        self.terms = interaction_specification(self.config)
+        self.terms = interaction_specification(self.config)  # go to interaction_specification() in step3_interaction_terms.py (Stop 77)
         for term in self.terms:
             for encoded_columns in product(*(self.blocks[col] for col in term["factors"])):
                 name = " × ".join(encoded_columns)
@@ -150,7 +150,7 @@ class FeatureBuilder:
         # STEP 3g (centering): the training mean is subtracted before multiplying; this reduces multicollinearity.
         self.centers = ({col: float(training[col].astype(float).mean()) for col in NUMERICAL}
                         if getattr(self.config, "center_interactions", False) else {})
-        return self
+        return self  # back to MLRModels.fit() in step4_5_training_and_prediction.py, line 46
 
     def transform(self, data, enhanced=False):
         """STEP 3e. The same columns for training, test and new rows. enhanced=True adds the interaction terms."""
@@ -186,7 +186,7 @@ class FeatureBuilder:
             names = names + list(self.interaction_columns)
         if not np.isfinite(matrix).all():
             raise ValueError("Non-finite model features. Check numerical magnitudes and interaction definitions.")
-        return pd.DataFrame(matrix, index=data.index, columns=names)
+        return pd.DataFrame(matrix, index=data.index, columns=names)  # back to MLRModels.fit() in step4_5_training_and_prediction.py, line 57
 
     def unknown_categories(self, data):
         output = pd.Series("", index=data.index, name="Unseen Categories")
@@ -195,7 +195,7 @@ class FeatureBuilder:
             if missing.any():
                 prefix = output.loc[missing].map(lambda value: value + "; " if value else "")
                 output.loc[missing] = prefix + col + "=" + data.loc[missing, col].astype(str)
-        return output
+        return output  # back to MLRModels.predict() in step4_5_training_and_prediction.py, line 90
 
     def centering_table(self):
         centers = getattr(self, "centers", {})

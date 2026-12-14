@@ -30,7 +30,7 @@ def fit_iqr(training, columns, multiplier=1.5):
     result["Lower Bound"] = result.Q1 - multiplier * result.IQR          # Q1 - 1.5 x IQR
     result["Upper Bound"] = result.Q3 + multiplier * result.IQR          # Q3 + 1.5 x IQR
     result.index.name = "Factor"
-    return result
+    return result  # back to prepare_experiment() in proposed_algorithm.py, line 70
 
 
 # ==================================================================================================
@@ -46,7 +46,7 @@ def flag_irregularities(training, bounds):
         for rid, row in training.loc[mask].iterrows():
             records.append({ROW_ID: rid, "Factor": col, "Value": row[col],  # record the flagged value
                             "Lower Bound": b["Lower Bound"], "Upper Bound": b["Upper Bound"]})
-    return pd.DataFrame(records, columns=[ROW_ID, "Factor", "Value", "Lower Bound", "Upper Bound"])
+    return pd.DataFrame(records, columns=[ROW_ID, "Factor", "Value", "Lower Bound", "Upper Bound"])  # back to prepare_experiment() in proposed_algorithm.py, line 72
 
 
 # ==================================================================================================
@@ -61,7 +61,7 @@ def control_training(prepared, decisions=None):
 
     The Traditional MLR does not use these rows; it is trained on the original prepared.training.
     """
-    reviewed, audit = apply_reviews(prepared.training, prepared.flags, decisions)
+    reviewed, audit = apply_reviews(prepared.training, prepared.flags, decisions)  # go to apply_reviews() in step2_irregularity_detection.py (Stop 56)
     if getattr(prepared.config, "iqr_treatment", "cap") != "cap":
         return reviewed, audit
     # Researcher corrections/exclusions still apply first; remaining flagged values are capped.
@@ -77,7 +77,7 @@ def control_training(prepared, decisions=None):
                          "Original Values": json.dumps(dict(zip(group.Factor, group["Original Value"])), default=str),
                          "Corrections": json.dumps(dict(zip(group.Factor, group["Capped Value"])), default=str)})
         audit = pd.concat([audit[keep], pd.DataFrame(rows)], ignore_index=True)
-    return validate_data(capped), audit
+    return validate_data(capped), audit  # back to run_experiment() in proposed_algorithm.py, line 87
 
 
 def cap_to_bounds(data, bounds, columns=None):
@@ -98,7 +98,7 @@ def cap_to_bounds(data, bounds, columns=None):
             changes.append({ROW_ID: rid, "Factor": col, "Original Value": before.at[rid], "Capped Value": after.at[rid],  # original value and capped value
                             "Lower Bound": low, "Upper Bound": high})
         capped[col] = after
-    return capped, pd.DataFrame(changes, columns=[ROW_ID, "Factor", "Original Value", "Capped Value", "Lower Bound", "Upper Bound"])
+    return capped, pd.DataFrame(changes, columns=[ROW_ID, "Factor", "Original Value", "Capped Value", "Lower Bound", "Upper Bound"])  # back to control_training() in step2_irregularity_detection.py, line 68
 
 
 # ==================================================================================================
@@ -108,7 +108,7 @@ def cap_to_bounds(data, bounds, columns=None):
 
 def predictor_bounds(bounds):
     """STEP 2d. The training bounds of the numerical predictors, saved inside the Enhanced MLR for new observations."""
-    return {col: (float(b["Lower Bound"]), float(b["Upper Bound"])) for col, b in bounds.iterrows() if col in NUMERICAL}
+    return {col: (float(b["Lower Bound"]), float(b["Upper Bound"])) for col, b in bounds.iterrows() if col in NUMERICAL}  # back to run_experiment() in proposed_algorithm.py, line 110
 
 
 def cap_new_observations(data, bounds):
@@ -119,7 +119,7 @@ def cap_new_observations(data, bounds):
     for col, (low, high) in bounds.items():
         if col in data:
             data[col] = data[col].clip(low, high)           # the same bounds as in training
-    return data
+    return data  # back to MLRModels.predict() in step4_5_training_and_prediction.py, line 94
 
 
 # ==================================================================================================
@@ -159,7 +159,7 @@ def apply_reviews(training, flags, decisions=None):
                       "Corrections": json.dumps(corrections, default=str)})
     if len(reviewed) < 2:
         raise ValueError("Too few training observations remain after review.")
-    return validate_data(reviewed), pd.DataFrame(audit, columns=[ROW_ID, "Action", "Reason", "Original Values", "Corrections"])
+    return validate_data(reviewed), pd.DataFrame(audit, columns=[ROW_ID, "Action", "Reason", "Original Values", "Corrections"])  # back to control_training() in step2_irregularity_detection.py, line 64
 
 
 def review_fingerprint(prepared):

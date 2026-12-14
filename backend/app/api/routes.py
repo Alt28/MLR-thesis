@@ -157,7 +157,7 @@ def train(sid: str, payload: TrainingRequest, request: Request):
 
 @router.post("/experiments/{sid}/analyze", status_code=202)
 def analyze(sid: str, payload: AnalysisRequest, request: Request):
-    return request.app.state.store.analyze(sid, payload)
+    return request.app.state.store.analyze(sid, payload)  # go to ExperimentStore.analyze() in experiments.py (Stop 47)
 
 
 @router.post("/experiments/{sid}/predict")

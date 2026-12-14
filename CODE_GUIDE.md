@@ -232,7 +232,7 @@ Sine-save ang file sa sariling folder, sa loob ng `.web-data/`.
 
 ```python
  120  config = ResearchConfig(**documented_units(path))
- 121  prepared = prepare_experiment(path, config)
+ 121  prepared = prepare_experiment(path, config)  # go to prepare_experiment() in proposed_algorithm.py (Stop 12)
 ```
 
 Kinukuha ang settings sa `src/config.py` (80/20, seed 42, 1.5 × IQR, at iba pa). Tapos tinatawag ang **Proposed Algorithm**.
@@ -250,7 +250,7 @@ Kinukuha ang settings sa `src/config.py` (80/20, seed 42, 1.5 × IQR, at iba pa)
 ```python
   44  def prepare_experiment(source, config):
   45      """Runs when a dataset is uploaded: STEP 1, STEP 2a and STEP 2b."""
-  46      config = deepcopy(config).validate()
+  46      config = deepcopy(config).validate()  # go to ResearchConfig.validate() in config.py (Stop 13)
 ```
 
 Simula ng Proposed Algorithm. Kinokopya ang settings at chine-check gamit ang `validate()`.
@@ -298,7 +298,7 @@ Galing sa website ang file (hindi table), kaya ang `else` (line 56) ang dadaanan
   24  def load_dataset(path):
   25      """STEP 1a. Gather the recorded observations from the uploaded file."""
   26      path = Path(path)
-  27      return load_dataset_bytes(path.name, path.read_bytes(), require_target=True)
+  27      return load_dataset_bytes(path.name, path.read_bytes(), require_target=True)  # go to load_dataset_bytes() in step1_dataset_collection.py (Stop 16)
 ```
 
 Binabasa ang laman ng file.
@@ -335,12 +335,12 @@ Dalawang trabaho: buksan ang file (`read_frame`), tapos i-check ang mga column (
   43          stream.seek(0)
   44          if header.duplicated().any():
   45              raise ValueError("Duplicate column names are not allowed.")
-  46          return pd.read_csv(stream, dtype=text_columns, keep_default_na=False)
+  46          return pd.read_csv(stream, dtype=text_columns, keep_default_na=False)  # back to load_dataset_bytes() in step1_dataset_collection.py, line 34
 ```
 
 Binubuksan ang CSV. Bawal ang dalawang column na pareho ang pangalan. (Kung Excel, lines 47 hanggang 58 ang dadaanan.)
 
-➡ **Babalik sa `load_dataset_bytes()`** → Stop 18, [src/step1_dataset_collection.py:35](src/step1_dataset_collection.py#L35)
+➡ **Papasok sa `load_dataset_bytes()`** → Stop 18, [src/step1_dataset_collection.py:35](src/step1_dataset_collection.py#L35)
 
 #### Stop 18 · Step 1a · `load_dataset_bytes()`
 
@@ -467,7 +467,7 @@ Station, Time of Day, Day of Week at Month of Year: inaayos ang pagkakasulat (ha
  114  data[ROW_ID] = data[ROW_ID].astype(str).str.strip()
  115  if data[ROW_ID].duplicated().any() or data[ROW_ID].eq("").any():
  116      raise ValueError("Record IDs must be unique and nonempty.")
- 117  validate_prediction_timing(data)
+ 117  validate_prediction_timing(data)  # go to validate_prediction_timing() in step1_dataset_collection.py (Stop 25)
 ```
 
 Binibigyan ng `Record ID` ang bawat row kung wala pa, at bawal ang dalawang row na pareho ang ID.
@@ -483,19 +483,19 @@ Binibigyan ng `Record ID` ang bawat row kung wala pa, at bawal ang dalawang row 
  122      """Check supplied audit timestamps; six-column files still need a researcher declaration."""
  123      origin = next((c for c in ("Prediction Timestamp", "Passenger Arrival Timestamp") if c in data), None)
  124      if origin is None:
- 125          return
+ 125          return  # back to validate_data() in step1_dataset_collection.py, line 117
 ```
 
 Kung walang timestamp columns ang file, babalik agad dito (line 125).
 
-➡ **Babalik sa `validate_data()`** → Stop 26, [src/step1_dataset_collection.py:118](src/step1_dataset_collection.py#L118)
+➡ **Papasok sa `validate_data()`** → Stop 26, [src/step1_dataset_collection.py:118](src/step1_dataset_collection.py#L118)
 
 #### Stop 26 · Step 1a, 1b · `validate_data()`
 
 [src/step1_dataset_collection.py:118](src/step1_dataset_collection.py#L118)
 
 ```python
- 118  return data.set_index(ROW_ID, drop=False)
+ 118  return data.set_index(ROW_ID, drop=False)  # back to load_dataset_bytes() in step1_dataset_collection.py, line 35
 ```
 
 Tapos na ang pag-check. Ibinabalik ang malinis na table.
@@ -510,7 +510,7 @@ Tapos na ang pag-check. Ibinabalik ang malinis na table.
   58      data = load_dataset(source)                         # go to load_dataset() in step1_dataset_collection.py
   59      source_name = str(source.resolve())
   60      source_hash = sha256(source.read_bytes()).hexdigest()
-  61  check_transport_mode(data, config)
+  61  check_transport_mode(data, config)  # go to check_transport_mode() in proposed_algorithm.py (Stop 28)
 ```
 
 Nasa `data` na ang buong dataset. Kinukuha rin ang pangalan at unique code (SHA-256) ng file, para mapatunayan kung anong dataset ang ginamit. Susunod, ang `check_transport_mode()`.
@@ -524,7 +524,7 @@ Nasa `data` na ang buong dataset. Kinukuha rin ang pangalan at unique code (SHA-
 ```python
  171  def check_transport_mode(data, config):
  172      """Bus and train data are never mixed in one model."""
- 173      mode = dataset_mode(data)
+ 173      mode = dataset_mode(data)  # go to dataset_mode() in step1_dataset_collection.py (Stop 29)
  174      declared = config.research_notes.get("transport_mode", "unknown")
 ```
 
@@ -539,7 +539,7 @@ Bawal paghaluin ang bus at train. Tinitingnan muna kung ano ang laman ng file.
 ```python
  243  def dataset_mode(data):
  244      """Bus or train. The two are never mixed in one model."""
- 245      labels, column = transport_labels(data, ResearchConfig())
+ 245      labels, column = transport_labels(data, ResearchConfig())  # go to transport_labels() in step1_dataset_collection.py (Stop 30)
 ```
 
 Kinukuha ang bus o train ng bawat row.
@@ -563,12 +563,12 @@ Kinukuha ang bus o train ng bawat row.
  237      else:
  238          declared = getattr(config, "research_notes", {}).get("transport_mode", "unknown")
  239          labels = pd.Series(declared if declared in ("bus", "train") else "unspecified", index=frame.index)
- 240      return labels, column
+ 240      return labels, column  # back to dataset_mode() in step1_dataset_collection.py, line 245
 ```
 
 Hinahanap ang column na `Transport Mode`. Bawat row ay nagiging `bus` o `train`.
 
-➡ **Babalik sa `dataset_mode()`** → Stop 31, [src/step1_dataset_collection.py:246](src/step1_dataset_collection.py#L246)
+➡ **Papasok sa `dataset_mode()`** → Stop 31, [src/step1_dataset_collection.py:246](src/step1_dataset_collection.py#L246)
 
 #### Stop 31 · `dataset_mode()`
 
@@ -578,12 +578,12 @@ Hinahanap ang column na `Transport Mode`. Bawat row ay nagiging `bus` o `train`.
  246  modes = set(labels)
  247  if column and (len(modes) != 1 or "unspecified" in modes):
  248      raise ValueError("Use separate Bus and Train datasets, with a consistent valid Transport Mode on every row.")
- 249  return next(iter(modes)) if column else "unknown"
+ 249  return next(iter(modes)) if column else "unknown"  # back to check_transport_mode() in proposed_algorithm.py, line 173
 ```
 
 Dapat iisa lang ang mode sa buong file. Ibinabalik ang `bus` o `train`.
 
-➡ **Babalik sa `check_transport_mode()`** → Stop 32, [src/proposed_algorithm.py:174](src/proposed_algorithm.py#L174)
+➡ **Papasok sa `check_transport_mode()`** → Stop 32, [src/proposed_algorithm.py:174](src/proposed_algorithm.py#L174)
 
 #### Stop 32 · `check_transport_mode()`
 
@@ -631,12 +631,12 @@ Kapag hindi tugma ang file sa piniling mode, hihinto.
  185          train, test = train_test_split(data, test_size=config.test_size, random_state=config.random_state)  # 80% / 20%, seed 42
  186          if len(train) < 2 or len(test) < 2:
  187              raise ValueError("The chosen split needs at least two training and two test rows.")
- 188      return train.copy(), test.copy()
+ 188      return train.copy(), test.copy()  # back to prepare_experiment() in proposed_algorithm.py, line 64
 ```
 
 **Ito ang Step 1d.** Kailangan ng 10 rows man lang. Random ang hati (`train_test_split`), pero laging pareho ang rows dahil sa seed 42: 80% training, 20% test. Ang test rows ay hindi na gagamitin sa pag-aaral ng model.
 
-➡ **Babalik sa `prepare_experiment()`** → Stop 35, [src/proposed_algorithm.py:69](src/proposed_algorithm.py#L69)
+➡ **Papasok sa `prepare_experiment()`** → Stop 35, [src/proposed_algorithm.py:69](src/proposed_algorithm.py#L69)
 
 ### STEP 2. IRREGULARITY DETECTION (SOLUTION 1: IQR), 2a at 2b
 
@@ -670,12 +670,12 @@ Training rows lang (`train`) ang ipinapasok.
   30      result["Lower Bound"] = result.Q1 - multiplier * result.IQR          # Q1 - 1.5 x IQR
   31      result["Upper Bound"] = result.Q3 + multiplier * result.IQR          # Q3 + 1.5 x IQR
   32      result.index.name = "Factor"
-  33      return result
+  33      return result  # back to prepare_experiment() in proposed_algorithm.py, line 70
 ```
 
 **Ito ang Step 2a.** Para sa Passenger Volume, Vehicle Frequency at Actual Waiting Time: Q1 (25%), Q3 (75%), IQR = Q3 − Q1, Lower Bound = Q1 − 1.5 × IQR, Upper Bound = Q3 + 1.5 × IQR. Ibinabalik ang table na ito.
 
-➡ **Babalik sa `prepare_experiment()`** → Stop 37, [src/proposed_algorithm.py:71](src/proposed_algorithm.py#L71)
+➡ **Papasok sa `prepare_experiment()`** → Stop 37, [src/proposed_algorithm.py:71](src/proposed_algorithm.py#L71)
 
 #### Stop 37 · Step 2b · `prepare_experiment()`
 
@@ -703,12 +703,12 @@ Ang table ng bounds ay nasa `bounds` na. Ipapasok ito sa `flag_irregularities()`
   46          for rid, row in training.loc[mask].iterrows():
   47              records.append({ROW_ID: rid, "Factor": col, "Value": row[col],  # record the flagged value
   48                              "Lower Bound": b["Lower Bound"], "Upper Bound": b["Upper Bound"]})
-  49      return pd.DataFrame(records, columns=[ROW_ID, "Factor", "Value", "Lower Bound", "Upper Bound"])
+  49      return pd.DataFrame(records, columns=[ROW_ID, "Factor", "Value", "Lower Bound", "Upper Bound"])  # back to prepare_experiment() in proposed_algorithm.py, line 72
 ```
 
 **Ito ang Step 2b.** Bawat value na mas mababa sa Lower Bound o mas mataas sa Upper Bound ay nililista: Record ID, factor, value, at ang dalawang bound. Hindi pa binabago ang value dito.
 
-➡ **Babalik sa `prepare_experiment()`** → Stop 39, [src/proposed_algorithm.py:74](src/proposed_algorithm.py#L74)
+➡ **Papasok sa `prepare_experiment()`** → Stop 39, [src/proposed_algorithm.py:74](src/proposed_algorithm.py#L74)
 
 #### Stop 39 · `prepare_experiment()`
 
@@ -716,7 +716,7 @@ Ang table ng bounds ay nasa `bounds` na. Ipapasok ito sa `flag_irregularities()`
 
 ```python
   74  return PreparedExperiment(config, data, train, test, bounds, flags, source_name, source_hash,
-  75                            source_declarations(source, config.research_notes))
+  75                            source_declarations(source, config.research_notes))  # go to source_declarations() in step1_dataset_collection.py (Stop 40)
 ```
 
 Pinagsasama ang lahat: settings, buong data, training rows, test rows, bounds, flags. Kinukuha rin ang notes tungkol sa source ng data (`source_declarations`).
@@ -835,7 +835,7 @@ Ipinapadala sa `/api/experiments/<id>/analyze`.
 
 ```python
  159  def analyze(sid: str, payload: AnalysisRequest, request: Request):
- 160      return request.app.state.store.analyze(sid, payload)
+ 160      return request.app.state.store.analyze(sid, payload)  # go to ExperimentStore.analyze() in experiments.py (Stop 47)
 ```
 
 Tinatawag ang `analyze()` ng backend.
@@ -854,7 +854,7 @@ Tinatawag ang `analyze()` ng backend.
  484          s = self.get(sid)
  485          self.check(s, request.revision)
  486          if getattr(request, "declare_inputs", False):
- 487              self._declare_inputs(s)
+ 487              self._declare_inputs(s)  # go to ExperimentStore._declare_inputs() in experiments.py (Stop 48)
  488          require_training_declarations(s["prepared"])
  489          if not s["approved"] and not request.approve_interactions:
  490              raise HTTPException(409, "Approve the selected interaction terms before analysis.")
@@ -873,7 +873,7 @@ Chine-check kung pinakabagong bersyon ang data, tapos itinatala ang declarations
  508      p = s["prepared"]
  509      c = p.config
  510      if c.observed_targets_confirmed and c.prediction_inputs_available:
- 511          return
+ 511          return  # back to ExperimentStore.analyze() in experiments.py, line 487
  512      notes = dict(c.research_notes)
  513      if notes.get("source_type", "unknown") == "unknown":
  514          notes["source_type"] = "recorded"
@@ -931,7 +931,7 @@ Huling check bago mag-train: iisang mode (bus o train), at naka-declare ang sour
  502                          "interaction_specification_approved": True})
  503      s.update(decisions=decisions, approved=True)
  504      self.save(s)
- 505  return self.train(sid, TrainingRequest(revision=s["revision"], selection="both"))
+ 505  return self.train(sid, TrainingRequest(revision=s["revision"], selection="both"))  # go to ExperimentStore.train() in experiments.py (Stop 51)
 ```
 
 Ang mga flagged row na wala pang desisyon ay itinatalang "retain" (itatago, hindi buburahin). Tapos tinatawag ang `train()`.
@@ -1022,7 +1022,7 @@ Ang `prepared.training` ay hindi gagalawin; iyon ang gagamitin ng Traditional ML
   61
   62      The Traditional MLR does not use these rows; it is trained on the original prepared.training.
   63      """
-  64      reviewed, audit = apply_reviews(prepared.training, prepared.flags, decisions)
+  64      reviewed, audit = apply_reviews(prepared.training, prepared.flags, decisions)  # go to apply_reviews() in step2_irregularity_detection.py (Stop 56)
 ```
 
 Una, ilalapat ang desisyon ng researcher sa bawat flagged row (`apply_reviews`).
@@ -1060,12 +1060,12 @@ Bawat flagged Record ID: kinukuha ang desisyon. Galing sa website, lahat ay `ret
 ```python
  160  if len(reviewed) < 2:
  161      raise ValueError("Too few training observations remain after review.")
- 162  return validate_data(reviewed), pd.DataFrame(audit, columns=[ROW_ID, "Action", "Reason", "Original Values", "Corrections"])
+ 162  return validate_data(reviewed), pd.DataFrame(audit, columns=[ROW_ID, "Action", "Reason", "Original Values", "Corrections"])  # back to control_training() in step2_irregularity_detection.py, line 64
 ```
 
 Ibinabalik ang rows at ang record, matapos dumaan ulit sa `validate_data()` (Stop 19 hanggang Stop 26).
 
-➡ **Babalik sa `control_training()`** → Stop 58, [src/step2_irregularity_detection.py:65](src/step2_irregularity_detection.py#L65)
+➡ **Papasok sa `control_training()`** → Stop 58, [src/step2_irregularity_detection.py:65](src/step2_irregularity_detection.py#L65)
 
 #### Stop 58 · Step 2c · `control_training()`
 
@@ -1100,12 +1100,12 @@ Ang setting ay `cap`, kaya tutuloy sa capping.
   98          changes.append({ROW_ID: rid, "Factor": col, "Original Value": before.at[rid], "Capped Value": after.at[rid],  # original value and capped value
   99                          "Lower Bound": low, "Upper Bound": high})
  100      capped[col] = after
- 101  return capped, pd.DataFrame(changes, columns=[ROW_ID, "Factor", "Original Value", "Capped Value", "Lower Bound", "Upper Bound"])
+ 101  return capped, pd.DataFrame(changes, columns=[ROW_ID, "Factor", "Original Value", "Capped Value", "Lower Bound", "Upper Bound"])  # back to control_training() in step2_irregularity_detection.py, line 68
 ```
 
 **Ito ang Step 2c.** Para sa bawat factor: `clip(low, high)`. Ang mas mababa sa Lower Bound ay nagiging Lower Bound; ang mas mataas sa Upper Bound ay nagiging Upper Bound. Walang row na binubura. **Step 2e:** bawat binago ay itinatala (original value at capped value).
 
-➡ **Babalik sa `control_training()`** → Stop 60, [src/step2_irregularity_detection.py:69](src/step2_irregularity_detection.py#L69)
+➡ **Papasok sa `control_training()`** → Stop 60, [src/step2_irregularity_detection.py:69](src/step2_irregularity_detection.py#L69)
 
 #### Stop 60 · Step 2e · `control_training()`
 
@@ -1123,12 +1123,12 @@ Ang setting ay `cap`, kaya tutuloy sa capping.
   77                       "Original Values": json.dumps(dict(zip(group.Factor, group["Original Value"])), default=str),
   78                       "Corrections": json.dumps(dict(zip(group.Factor, group["Capped Value"])), default=str)})
   79      audit = pd.concat([audit[keep], pd.DataFrame(rows)], ignore_index=True)
-  80  return validate_data(capped), audit
+  80  return validate_data(capped), audit  # back to run_experiment() in proposed_algorithm.py, line 87
 ```
 
 Bawat capped row ay may record na `cap`, kasama ang original at capped values. Ibinabalik ang `capped_training` at ang record (`audit`).
 
-➡ **Babalik sa `run_experiment()`** → Stop 61, [src/proposed_algorithm.py:92](src/proposed_algorithm.py#L92)
+➡ **Papasok sa `run_experiment()`** → Stop 61, [src/proposed_algorithm.py:92](src/proposed_algorithm.py#L92)
 
 ### STEP 3. INTERACTION TERMS (SOLUTION 2): paghahanap ng pinakamagandang terms
 
@@ -1160,7 +1160,7 @@ Ang `capped_training` ang ipinapasok: training rows lang, hindi kasama ang test 
   38      if config.interaction_selection != "automatic":
   39          return config, None
   40      table, pairwise, three_way = screen_interactions(training, config)  # try all the combinations
-  41      return replace(config, pairwise_interactions=pairwise, higher_order_interactions=three_way), table
+  41      return replace(config, pairwise_interactions=pairwise, higher_order_interactions=three_way), table  # back to run_experiment() in proposed_algorithm.py, line 93
 ```
 
 Ang setting ay `automatic`, kaya susubukan ang lahat ng kombinasyon (`screen_interactions`).
@@ -1250,24 +1250,24 @@ Hinahati sa **5 parts** (5 folds) ang training rows. Unang sinusukat ang error n
   80          selected[order] = tuple(table.at[best, "Interaction"].split(" × "))
   81  pairwise = [selected["pairwise"]] if "pairwise" in selected else []
   82  three_way = [selected["three-way"]] if "three-way" in selected else []
-  83  return table[SCREEN_COLUMNS], pairwise, three_way
+  83  return table[SCREEN_COLUMNS], pairwise, three_way  # back to choose_interaction_terms() in step3_interaction_terms.py, line 40
 ```
 
 Inaayos mula pinakamababang error. Pinipili ang pinakamababa sa pairs at sa grupo ng tatlo, kung mas mababa ito kaysa walang interaction. Sa train at bus data: **PV × VF** at **PV × VF × Time of Day** (PV = Passenger Volume, VF = Vehicle Frequency).
 
-➡ **Babalik sa `choose_interaction_terms()`** → Stop 67, [src/step3_interaction_terms.py:41](src/step3_interaction_terms.py#L41)
+➡ **Papasok sa `choose_interaction_terms()`** → Stop 67, [src/step3_interaction_terms.py:41](src/step3_interaction_terms.py#L41)
 
 #### Stop 67 · Step 3b, 3c · `choose_interaction_terms()`
 
 [src/step3_interaction_terms.py:41](src/step3_interaction_terms.py#L41)
 
 ```python
-  41  return replace(config, pairwise_interactions=pairwise, higher_order_interactions=three_way), table
+  41  return replace(config, pairwise_interactions=pairwise, higher_order_interactions=three_way), table  # back to run_experiment() in proposed_algorithm.py, line 93
 ```
 
 Isinusulat ang napiling terms sa settings, kasama ang table ng lahat ng sinubukan.
 
-➡ **Babalik sa `run_experiment()`** → Stop 68, [src/proposed_algorithm.py:94](src/proposed_algorithm.py#L94)
+➡ **Papasok sa `run_experiment()`** → Stop 68, [src/proposed_algorithm.py:94](src/proposed_algorithm.py#L94)
 
 #### Stop 68 · Step 3b, 3c · `run_experiment()`
 
@@ -1349,12 +1349,12 @@ Kailangan munang paghiwalayin ang X at y.
  164      """STEP 1c. X = the six predictors. y = the Actual Waiting Time in minutes. Used when the models are trained."""
  165      X = data[list(PREDICTORS)]                              # X1 to X6
  166      y = data[TARGET]                                        # Actual Waiting Time
- 167      return X, y
+ 167      return X, y  # back to MLRModels.fit() in step4_5_training_and_prediction.py, line 45
 ```
 
 **Ito ang Step 1c.** X = ang 6 predictors. y = ang Actual Waiting Time.
 
-➡ **Babalik sa `MLRModels.fit()`** → Stop 74, [src/step4_5_training_and_prediction.py:46](src/step4_5_training_and_prediction.py#L46)
+➡ **Papasok sa `MLRModels.fit()`** → Stop 74, [src/step4_5_training_and_prediction.py:46](src/step4_5_training_and_prediction.py#L46)
 
 #### Stop 74 · Step 3 · `MLRModels.fit()`
 
@@ -1398,7 +1398,7 @@ Bubuuin ang columns ng regression mula sa X.
  140  self.interaction_columns = {}
  141  self.hierarchy_columns = set()
  142  # STEP 3d: list the product columns to add, for example Passenger Volume × Vehicle Frequency.
- 143  self.terms = interaction_specification(self.config)
+ 143  self.terms = interaction_specification(self.config)  # go to interaction_specification() in step3_interaction_terms.py (Stop 77)
 ```
 
 Kinukuha ang listahan ng interaction terms (`interaction_specification`).
@@ -1425,12 +1425,12 @@ Kinukuha ang listahan ng interaction terms (`interaction_specification`).
  117                          seen.add(frozenset(part))
  118      for term in terms:
  119          term["order"] = "pairwise" if len(term["factors"]) == 2 else "higher-order"
- 120      return terms
+ 120      return terms  # back to FeatureBuilder.fit() in step3_interaction_terms.py, line 143
 ```
 
 Ang napiling pair at grupo ng tatlo. **Step 3g (hierarchy):** idinadagdag ang maliliit na parte ng grupo ng tatlo (PV × Time of Day, VF × Time of Day).
 
-➡ **Babalik sa `FeatureBuilder.fit()`** → Stop 78, [src/step3_interaction_terms.py:144](src/step3_interaction_terms.py#L144)
+➡ **Papasok sa `FeatureBuilder.fit()`** → Stop 78, [src/step3_interaction_terms.py:144](src/step3_interaction_terms.py#L144)
 
 #### Stop 78 · Step 3d · `FeatureBuilder.fit()`
 
@@ -1456,12 +1456,12 @@ Inililista ang pangalan ng bawat bagong column (hal. `Passenger Volume × Vehicl
 ```python
  151  self.centers = ({col: float(training[col].astype(float).mean()) for col in NUMERICAL}
  152                  if getattr(self.config, "center_interactions", False) else {})
- 153  return self
+ 153  return self  # back to MLRModels.fit() in step4_5_training_and_prediction.py, line 46
 ```
 
 **Step 3g (centering):** kinukuha ang training average ng PV at VF; ibabawas ito bago mag-multiply.
 
-➡ **Babalik sa `MLRModels.fit()`** → Stop 80, [src/step4_5_training_and_prediction.py:47](src/step4_5_training_and_prediction.py#L47)
+➡ **Papasok sa `MLRModels.fit()`** → Stop 80, [src/step4_5_training_and_prediction.py:47](src/step4_5_training_and_prediction.py#L47)
 
 #### Stop 80 · Step 4a · `MLRModels.fit()`
 
@@ -1529,12 +1529,12 @@ Gagawin ang mismong table ng numbers.
 ```python
  187  if not np.isfinite(matrix).all():
  188      raise ValueError("Non-finite model features. Check numerical magnitudes and interaction definitions.")
- 189  return pd.DataFrame(matrix, index=data.index, columns=names)
+ 189  return pd.DataFrame(matrix, index=data.index, columns=names)  # back to MLRModels.fit() in step4_5_training_and_prediction.py, line 57
 ```
 
 Sa Model A, `enhanced=False`, kaya nilaktawan ang pag-multiply (lines 170 hanggang 186; makikita sa Stop 90). Ibinabalik ang table.
 
-➡ **Babalik sa `MLRModels.fit()`** → Stop 84, [src/step4_5_training_and_prediction.py:58](src/step4_5_training_and_prediction.py#L58)
+➡ **Papasok sa `MLRModels.fit()`** → Stop 84, [src/step4_5_training_and_prediction.py:58](src/step4_5_training_and_prediction.py#L58)
 
 #### Stop 84 · Step 4c · `MLRModels.fit()`
 
@@ -1584,7 +1584,7 @@ Itinatala ang checks ng model, tapos kinukuha ang standard errors at p-values (`
  222      estimates = np.concatenate([[model.intercept_], model.coef_])
  223      empty = {"Std. Error": np.nan, "t Statistic": np.nan, "p-value": np.nan, "95% CI Lower": np.nan, "95% CI Upper": np.nan}
  224      if rank < width or df <= 0:
- 225          return [dict(empty) for _ in estimates], df
+ 225          return [dict(empty) for _ in estimates], df  # back to MLRModels.fit() in step4_5_training_and_prediction.py, line 68
  226      residuals = np.asarray(y, dtype=float) - model.predict(x)
  227      sigma2 = float(residuals @ residuals) / df
  228      covariance = sigma2 * np.linalg.pinv(design.T @ design)
@@ -1594,7 +1594,7 @@ Itinatala ang checks ng model, tapos kinukuha ang standard errors at p-values (`
 
 Dito lumalabas ang (XᵀX)⁻¹ (line 228): galing dito ang standard error, t, p-value at 95% interval ng bawat b.
 
-➡ **Babalik sa `MLRModels.fit()`** → Stop 87, [src/step4_5_training_and_prediction.py:69](src/step4_5_training_and_prediction.py#L69)
+➡ **Papasok sa `MLRModels.fit()`** → Stop 87, [src/step4_5_training_and_prediction.py:69](src/step4_5_training_and_prediction.py#L69)
 
 #### Stop 87 · Step 4c · `MLRModels.fit()`
 
@@ -1627,12 +1627,12 @@ VIF ng bawat column: kapag lampas 10, mataas ang overlap ng predictors. Nakatala
   81  for col, categories in self.features.categories.items():
   82      if len(categories) == 1:
   83          self.warnings.append(f"{col}: only one training category, so its contrast and corresponding interactions cannot be estimated.")
-  84  return self
+  84  return self  # back to run_experiment() in proposed_algorithm.py, line 103
 ```
 
 Huling babala, tapos ibinabalik ang trained model (`return self`).
 
-➡ **Babalik sa `run_experiment()`** → Stop 89, [src/proposed_algorithm.py:104](src/proposed_algorithm.py#L104)
+➡ **Papasok sa `run_experiment()`** → Stop 89, [src/proposed_algorithm.py:104](src/proposed_algorithm.py#L104)
 
 #### Stop 89 · Step 4b · `run_experiment()`
 
@@ -1713,12 +1713,12 @@ Ang setting ay `cap`, kaya isinasave ang bounds sa loob ng Models B at C.
 ```python
  109  def predictor_bounds(bounds):
  110      """STEP 2d. The training bounds of the numerical predictors, saved inside the Enhanced MLR for new observations."""
- 111      return {col: (float(b["Lower Bound"]), float(b["Upper Bound"])) for col, b in bounds.iterrows() if col in NUMERICAL}
+ 111      return {col: (float(b["Lower Bound"]), float(b["Upper Bound"])) for col, b in bounds.iterrows() if col in NUMERICAL}  # back to run_experiment() in proposed_algorithm.py, line 110
 ```
 
 **Step 2d.** Kinukuha ang Lower at Upper Bound ng PV at VF mula sa training. Ito ang gagamiting pang-cap sa test at bagong data.
 
-➡ **Babalik sa `run_experiment()`** → Stop 94, [src/proposed_algorithm.py:115](src/proposed_algorithm.py#L115)
+➡ **Papasok sa `run_experiment()`** → Stop 94, [src/proposed_algorithm.py:115](src/proposed_algorithm.py#L115)
 
 ### STEP 5. WAIT-TIME PREDICTION
 
@@ -1745,7 +1745,7 @@ Magpe-predict ang Models B at C sa 20% test rows.
   87      """STEP 5. Predicted waiting time in minutes = b0 + b1X1 + ... using the trained coefficients."""
   88      if getattr(self, "schema_version", None) != SCHEMA_VERSION:
   89          raise ValueError("Incompatible saved model schema. Train new models using the current six predictors.")
-  90      unknown = self.features.unknown_categories(data)
+  90      unknown = self.features.unknown_categories(data)  # go to FeatureBuilder.unknown_categories() in step3_interaction_terms.py (Stop 96)
   91      if strict_categories and unknown.ne("").any():
   92          raise ValueError("Unseen station or category: " + "; ".join(unknown[unknown.ne("")].unique()[:5]) +
   93                           ". This model has no fitted contrast for these values. Use a model trained on these stations/categories or retrain with recorded waits.")
@@ -1767,12 +1767,12 @@ Chine-check muna kung tugma ang model, at kung may station o category na hindi n
  195          if missing.any():
  196              prefix = output.loc[missing].map(lambda value: value + "; " if value else "")
  197              output.loc[missing] = prefix + col + "=" + data.loc[missing, col].astype(str)
- 198      return output
+ 198      return output  # back to MLRModels.predict() in step4_5_training_and_prediction.py, line 90
 ```
 
 Inililista ang categories na wala sa training. Ibinabalik ang listahan.
 
-➡ **Babalik sa `MLRModels.predict()`** → Stop 97, [src/step4_5_training_and_prediction.py:94](src/step4_5_training_and_prediction.py#L94)
+➡ **Papasok sa `MLRModels.predict()`** → Stop 97, [src/step4_5_training_and_prediction.py:94](src/step4_5_training_and_prediction.py#L94)
 
 #### Stop 97 · Step 2d · `MLRModels.predict()`
 
@@ -1799,12 +1799,12 @@ Bago mag-predict, ica-cap muna ang inputs.
  119      for col, (low, high) in bounds.items():
  120          if col in data:
  121              data[col] = data[col].clip(low, high)           # the same bounds as in training
- 122      return data
+ 122      return data  # back to MLRModels.predict() in step4_5_training_and_prediction.py, line 94
 ```
 
 **Step 2d.** Gamit ang **training bounds**, ica-cap ang PV at VF. Ang Actual Waiting Time ay hindi ginagalaw. Sa Model A at D, `None` ang bounds, kaya ibinabalik nang walang pagbabago (line 117).
 
-➡ **Babalik sa `MLRModels.predict()`** → Stop 99, [src/step4_5_training_and_prediction.py:95](src/step4_5_training_and_prediction.py#L95)
+➡ **Papasok sa `MLRModels.predict()`** → Stop 99, [src/step4_5_training_and_prediction.py:95](src/step4_5_training_and_prediction.py#L95)
 
 #### Stop 99 · Step 5a, 5b, 5c · `MLRModels.predict()`
 
@@ -1824,12 +1824,12 @@ Bago mag-predict, ica-cap muna ang inputs.
  105      if TARGET in data:
  106          output[f"{prefix} Error (actual - predicted)"] = data[TARGET] - prediction  # error = actual - predicted
  107  output["Unseen Categories"] = unknown
- 108  return output
+ 108  return output  # back to run_experiment() in proposed_algorithm.py, line 115
 ```
 
 **Step 5a at 5b.** Para sa bawat model: gawin ang columns (parehong `transform()` ng Stop 82, at Stop 90 kapag Enhanced), tapos b0 + b1X1 + b2X2 + ... **Step 5c:** itinatabi ang prediction at ang error (actual − predicted).
 
-➡ **Babalik sa `run_experiment()`** → Stop 100, [src/proposed_algorithm.py:116](src/proposed_algorithm.py#L116)
+➡ **Papasok sa `run_experiment()`** → Stop 100, [src/proposed_algorithm.py:116](src/proposed_algorithm.py#L116)
 
 #### Stop 100 · Step 5c · `run_experiment()`
 
@@ -1863,12 +1863,12 @@ Pagsasamahin ang predictions ng apat na models.
  205          table[f"{arm} Error (actual - predicted)"] = table[TARGET] - table[f"{arm} Predicted Wait"]  # error = actual - predicted
  206      table["D Predicted Wait"] = interaction_only.predict(test)["Enhanced Predicted Waiting Time"]  # Model D: MLR + Interaction Terms
  207      table["D Error (actual - predicted)"] = table[TARGET] - table["D Predicted Wait"]
- 208      return table
+ 208      return table  # back to run_experiment() in proposed_algorithm.py, line 116
 ```
 
 Model A at Model D ay nagpe-predict dito: parehong daan ng Stop 95 hanggang Stop 99, pero walang capping (`clip_bounds` = None). Isang table: Record ID, actual wait, at prediction at error ng A, B, C, D.
 
-➡ **Babalik sa `run_experiment()`** → Stop 102, [src/proposed_algorithm.py:121](src/proposed_algorithm.py#L121)
+➡ **Papasok sa `run_experiment()`** → Stop 102, [src/proposed_algorithm.py:121](src/proposed_algorithm.py#L121)
 
 ### STEP 6. MODEL EVALUATION
 
@@ -1917,12 +1917,12 @@ Para sa bawat model (A, B, D, C): kinukuha ang MSE at RMSE gamit ang `metrics()`
   63      # R² is undefined for fewer than two observations or a constant actual wait.
   64      r2 = float(r2_score(actual, predicted)) if len(actual) >= 2 and np.ptp(actual) > 0 else float("nan")
   65      # RMSE = square root of the MSE, so it is in minutes.
-  66      return {"MSE": mse, "RMSE": math.sqrt(mse), "MAE": float(mean_absolute_error(actual, predicted)), "R2": r2}
+  66      return {"MSE": mse, "RMSE": math.sqrt(mse), "MAE": float(mean_absolute_error(actual, predicted)), "R2": r2}  # back to controlled_comparison() in step6_model_evaluation.py, line 84
 ```
 
 **Step 6a at 6b.** Kinukumpara ang predicted sa actual. MSE = average ng (actual − predicted)². RMSE = square root ng MSE (minutes). Kasama rin ang MAE at R².
 
-➡ **Babalik sa `controlled_comparison()`** → Stop 105, [src/step6_model_evaluation.py:86](src/step6_model_evaluation.py#L86)
+➡ **Papasok sa `controlled_comparison()`** → Stop 105, [src/step6_model_evaluation.py:86](src/step6_model_evaluation.py#L86)
 
 #### Stop 105 · Step 6c, 6d · `controlled_comparison()`
 
@@ -1953,7 +1953,7 @@ Apat na comparison: A vs B (Solution 1), B vs C, A vs C (dalawang solution), A v
  112      outcome = "Effectively equal error" if equal else "Lower error" if second["MSE"] < first["MSE"] else "Higher error"
  113      if before == "A" and after == "B" and identical_data:
  114          outcome = "No training data changed; IQR benefit was not demonstrated"
- 115      return {"Comparison": f"{before} vs {after}", "Question": question,
+ 115      return {"Comparison": f"{before} vs {after}", "Question": question,  # back to controlled_comparison() in step6_model_evaluation.py, line 87
  116              "MSE reduction": first["MSE"] - second["MSE"],  # positive = lower error
  117              "RMSE reduction (min)": first["RMSE"] - second["RMSE"],
  118              "MAE reduction (min)": first["MAE"] - second["MAE"],
@@ -1962,7 +1962,7 @@ Apat na comparison: A vs B (Solution 1), B vs C, A vs C (dalawang solution), A v
 
 **Step 6c at 6d.** Gaano bumaba ang MSE at RMSE mula sa unang model papunta sa pangalawa. Positive = bumaba ang error.
 
-➡ **Babalik sa `controlled_comparison()`** → Stop 107, [src/step6_model_evaluation.py:92](src/step6_model_evaluation.py#L92)
+➡ **Papasok sa `controlled_comparison()`** → Stop 107, [src/step6_model_evaluation.py:92](src/step6_model_evaluation.py#L92)
 
 #### Stop 107 · Step 6d · `controlled_comparison()`
 
@@ -1982,12 +1982,12 @@ Apat na comparison: A vs B (Solution 1), B vs C, A vs C (dalawang solution), A v
  102      "interaction_only_terms": [list(t) for t in (*interaction_config.pairwise_interactions,
  103                                                   *interaction_config.higher_order_interactions)],
  104  }
- 105  return {"metrics": scores, "comparisons": differences, "predictions": predictions, "metadata": metadata}
+ 105  return {"metrics": scores, "comparisons": differences, "predictions": predictions, "metadata": metadata}  # back to run_experiment() in proposed_algorithm.py, line 122
 ```
 
 Itinatala kung paano hinati ang data, at ibinabalik ang scores, comparisons at predictions.
 
-➡ **Babalik sa `run_experiment()`** → Stop 108, [src/proposed_algorithm.py:123](src/proposed_algorithm.py#L123)
+➡ **Papasok sa `run_experiment()`** → Stop 108, [src/proposed_algorithm.py:123](src/proposed_algorithm.py#L123)
 
 #### Stop 108 · Step 6 · `run_experiment()`
 
@@ -1995,7 +1995,7 @@ Itinatala kung paano hinati ang data, at ibinabalik ang scores, comparisons at p
 
 ```python
  123  study.update(original_model=traditional, interaction_model=interaction_only, interaction_only_screening=screening_d)
- 124  metrics, comparison, conclusion = compare_models(prepared.test[TARGET], predictions)
+ 124  metrics, comparison, conclusion = compare_models(prepared.test[TARGET], predictions)  # go to compare_models() in step6_model_evaluation.py (Stop 109)
  125  mode_metrics = metrics_by_mode(prepared, predictions, transport_labels(prepared.test, config)[0])
 ```
 
@@ -2037,12 +2037,12 @@ Parehong `metrics()` (Stop 104) para sa Model B at C. Ito ang gamit ng MSE at RM
  156                  **metrics(prepared.test.loc[selected, TARGET],
  157                            predictions.loc[selected, f"{prefix} Predicted Waiting Time"]),
  158              })
- 159      return pd.DataFrame(rows, columns=["Transport Mode", "Model", "Test Rows", *METRICS])
+ 159      return pd.DataFrame(rows, columns=["Transport Mode", "Model", "Test Rows", *METRICS])  # back to run_experiment() in proposed_algorithm.py, line 125
 ```
 
 Parehong scores, nakalista sa ilalim ng Bus o Train.
 
-➡ **Babalik sa `run_experiment()`** → Stop 111, [src/proposed_algorithm.py:130](src/proposed_algorithm.py#L130)
+➡ **Papasok sa `run_experiment()`** → Stop 111, [src/proposed_algorithm.py:130](src/proposed_algorithm.py#L130)
 
 ### STEP 7. STATION CLASSIFICATION (SOLUTION 3)
 
@@ -2075,7 +2075,7 @@ Ang rules ay ginagawa mula sa `capped_training` lang.
   81      self.thresholds.columns = ["Q1", "Q2", "Q3"]
   82      self.thresholds.index.name = "Factor"
   83      self.target_quartiles = training[TARGET].quantile([.25, .5, .75], interpolation="linear").to_numpy(dtype=float)  # Q1, Q2, Q3 of the actual waits
-  84      self.target_status = variation_status(training[TARGET], self.target_quartiles)
+  84      self.target_status = variation_status(training[TARGET], self.target_quartiles)  # go to variation_status() in step7_station_classification.py (Stop 113)
   85      self.basis = getattr(self.config, "severity_basis", "adjusted")
   86      self.adjusted = (adjusted_effects(training, self.config) if self.basis == "adjusted" and self.target_status == "Valid"
   87                       else {"available": False, "reason": "Marginal basis selected." if self.basis == "marginal"
@@ -2101,7 +2101,7 @@ Kinukuha ang Q1, Q2, Q3 ng PV at VF, at ang Q1, Q2, Q3 ng actual waits. Chine-ch
  320      if len(np.unique(values)) < 2 or np.ptp(values) <= tolerance:
  321          return INSUFFICIENT
  322      q_tolerance = VARIATION_ATOL + VARIATION_RTOL * float(np.max(np.abs(quartiles)))
- 323      return INSUFFICIENT if np.ptp(quartiles) <= q_tolerance else "Valid"
+ 323      return INSUFFICIENT if np.ptp(quartiles) <= q_tolerance else "Valid"  # back to StationClassifier.fit() in step7_station_classification.py, line 84
 ```
 
 Kapag pare-pareho ang values, hindi magagamit ang quartiles.
@@ -2209,12 +2209,12 @@ Kinukuha muna ang average wait ng bawat category (`category_evidence`).
  266          grouped = grouped.reset_index().rename(columns={"count": "Training Count", "mean": "Mean Actual Wait", "median": "Median Actual Wait"})
  267          grouped.insert(0, "Factor", col)
  268          frames.append(grouped)
- 269      return pd.concat(frames, ignore_index=True)
+ 269      return pd.concat(frames, ignore_index=True)  # back to StationClassifier._fit_category_rules() in step7_station_classification.py, line 142
 ```
 
 Para sa bawat station, oras, araw at buwan: ilang rows, average wait, at median wait.
 
-➡ **Babalik sa `StationClassifier._fit_category_rules()`** → Stop 119, [src/step7_station_classification.py:152](src/step7_station_classification.py#L152)
+➡ **Papasok sa `StationClassifier._fit_category_rules()`** → Stop 119, [src/step7_station_classification.py:152](src/step7_station_classification.py#L152)
 
 #### Stop 119 · Step 7b · `StationClassifier._fit_category_rules()`
 
@@ -2325,12 +2325,12 @@ Para sa PV at VF: score mula sa quartiles (`numerical_severity`).
   41      if direction not in ("higher", "lower"):
   42          raise ValueError("Numerical severity direction must be higher or lower.")
   43      scores = np.searchsorted(np.asarray(quartiles, dtype=float), np.asarray(values, dtype=float), side="left")  # 0, 1, 2 or 3
-  44      return scores if direction == "higher" else 3 - scores
+  44      return scores if direction == "higher" else 3 - scores  # back to StationClassifier.classify() in step7_station_classification.py, line 226
 ```
 
 Hanggang Q1 = 0, hanggang Q2 = 1, hanggang Q3 = 2, lampas = 3 (baliktad kapag ang mababa ang masama).
 
-➡ **Babalik sa `StationClassifier.classify()`** → Stop 125, [src/step7_station_classification.py:229](src/step7_station_classification.py#L229)
+➡ **Papasok sa `StationClassifier.classify()`** → Stop 125, [src/step7_station_classification.py:229](src/step7_station_classification.py#L229)
 
 #### Stop 125 · Step 7f, 7b · `StationClassifier.classify()`
 
@@ -2386,7 +2386,7 @@ Hanggang 5 minutes = 0, hanggang 8 = 1, hanggang 12 = 2, lampas 12 = 3.
 ```python
  240  # STEP 7d: score -> Normal Operation, Minor Delay, Moderate Delay or Severe Delay.
  241  output["Overall Station Classification"] = output["Multi-Factor Station Score"].map(
- 242      lambda score: station_label(score, self.config.station_thresholds) if pd.notna(score) else "Pending configuration")
+ 242      lambda score: station_label(score, self.config.station_thresholds) if pd.notna(score) else "Pending configuration")  # go to station_label() in step7_station_classification.py (Stop 129)
 ```
 
 Bawat score ay ginagawang condition (`station_label`).
@@ -2456,7 +2456,7 @@ Ngayong may conditions na, saka maikukumpara ang predicted condition sa totoong 
  229               ("A", "C", "Combined workflow comparison", "A Predicted Wait", "C Predicted Wait")]
  230      if "D Predicted Wait" in study["predictions"]:
  231          pairs.append(("A", "D", "Effect of interaction terms without IQR control", "A Predicted Wait", "D Predicted Wait"))
- 232      report["heldout_significance"] = paired_error_tests(study["predictions"][TARGET], study["predictions"], pairs)
+ 232      report["heldout_significance"] = paired_error_tests(study["predictions"][TARGET], study["predictions"], pairs)  # go to paired_error_tests() in step6_model_evaluation.py (Stop 133)
  233      try:
  234          folds, summary, test, metadata = cross_validate(training, prepared.config)  # 5 folds, repeated 10 times
  235          report.update(cv_folds=folds, cv_summary=summary, cv_significance=test, cv_metadata=metadata)
@@ -2555,7 +2555,7 @@ Dalawang beses kina-classify ang test rows (parehong daan ng Stop 122 hanggang S
  211      enh = enhanced_agreement.set_index("Measure")["Value"]
  212      trad = trad_summary.set_index("Measure")["Value"]
  213      keep = ["Exact agreement (%)", "Agreement within one condition level (%)", "Cohen's kappa", "Linear-weighted Cohen's kappa", "Waiting-time factor agreement (%)"]
- 214      return pd.DataFrame([{"Measure": m, "Traditional MLR": trad.get(m), "Enhanced MLR": enh.get(m)} for m in keep])
+ 214      return pd.DataFrame([{"Measure": m, "Traditional MLR": trad.get(m), "Enhanced MLR": enh.get(m)} for m in keep])  # back to validation_report() in step6_model_evaluation.py, line 241
 ```
 
 Parehong comparison, para sa Traditional MLR (Model A). Ibinabalik lahat sa `run_experiment()`.
@@ -2571,7 +2571,7 @@ Parehong comparison, para sa Traditional MLR (Model A). Ibinabalik lahat sa `run
 [src/proposed_algorithm.py:140](src/proposed_algorithm.py#L140)
 
 ```python
- 140  output = join_columns(prepared.test, predictions, classified)
+ 140  output = join_columns(prepared.test, predictions, classified)  # go to join_columns() in proposed_algorithm.py (Stop 138)
 ```
 
 Pinagsasama ang test rows, predictions at conditions.
@@ -2587,12 +2587,12 @@ Pinagsasama ang test rows, predictions at conditions.
  192      """One table: the observation, its predictions, and its station condition."""
  193      rows = rows.rename(columns={column: f"Source metadata: {column}" for column in rows.columns
  194                                  if column in predictions or column in classified})
- 195      return pd.concat([rows, predictions, classified], axis=1)
+ 195      return pd.concat([rows, predictions, classified], axis=1)  # back to run_experiment() in proposed_algorithm.py, line 140
 ```
 
 Isang table, magkakatabi ang tatlo.
 
-➡ **Babalik sa `run_experiment()`** → Stop 139, [src/proposed_algorithm.py:141](src/proposed_algorithm.py#L141)
+➡ **Papasok sa `run_experiment()`** → Stop 139, [src/proposed_algorithm.py:141](src/proposed_algorithm.py#L141)
 
 #### Stop 139 · Step 8e · `run_experiment()`
 
@@ -2672,7 +2672,7 @@ Kinukuha ang lahat ng babala.
 [src/proposed_algorithm.py:143](src/proposed_algorithm.py#L143)
 
 ```python
- 143  return ExperimentResult(prepared, capped_training, audit, models, classifier, output, metrics, comparison,
+ 143  return ExperimentResult(prepared, capped_training, audit, models, classifier, output, metrics, comparison,  # back to ExperimentStore._train_job() in experiments.py, line 544
  144                          conclusion, warnings, study, mode_metrics, station_summary, station_aggregation, validation)
 ```
 
@@ -2788,7 +2788,7 @@ Sine-save ang apat na trained models at ang station rules (`models.joblib`), ang
 
 ```python
  250  (directory / "METHODOLOGY.md").write_text(methodology_report(result, manifest), encoding="utf-8")
- 251  return directory
+ 251  return directory  # back to ExperimentStore._train_job() in experiments.py, line 552
 ```
 
 Isinusulat ang methods ng run na ito, tapos ibinabalik ang folder.
@@ -2910,7 +2910,7 @@ Tinatanggap ang file, tapos tinatawag ang `predict()` ng backend.
  438              raise HTTPException(409, "Complete both model fits before predicting new observations.")
  439          if getattr(s["result"].classifier, "method_version", 1) != CLASSIFICATION_VERSION:
  440              raise HTTPException(409, "Re-run the analysis to update the saved classification rules before predicting.")
- 441          data = load_prediction_dataset_bytes(name, content, allow_actual=True)
+ 441          data = load_prediction_dataset_bytes(name, content, allow_actual=True)  # go to load_prediction_dataset_bytes() in step1_dataset_collection.py (Stop 156)
 ```
 
 Chine-check na tapos ang training ng napiling model, tapos binubuksan ang file.
@@ -2933,12 +2933,12 @@ Chine-check na tapos ang training ng napiling model, tapos binubuksan ang file.
  283          if values.isna().any() or (values < 0).any():
  284              raise ValueError(f"{TARGET} must be a number of minutes, zero or more, on every row.")
  285          data[TARGET] = values.astype(float)
- 286          return data
+ 286          return data  # back to ExperimentStore.predict() in experiments.py, line 441
 ```
 
 Parehong pagbasa at pag-check ng Stop 15 hanggang Stop 26, pero puwedeng walang Actual Waiting Time.
 
-➡ **Babalik sa `ExperimentStore.predict()`** → Stop 157, [backend/app/services/experiments.py:442](backend/app/services/experiments.py#L442)
+➡ **Papasok sa `ExperimentStore.predict()`** → Stop 157, [backend/app/services/experiments.py:442](backend/app/services/experiments.py#L442)
 
 #### Stop 157 · `ExperimentStore.predict()`
 
@@ -2959,7 +2959,7 @@ Parehong pagbasa at pag-check ng Stop 15 hanggang Stop 26, pero puwedeng walang 
  453  if "Transport Mode" not in data:
  454      data["Transport Mode"] = mode.title()
  455  # STEP 2d, STEP 5 and STEP 7 with the saved models; see src/proposed_algorithm.py.
- 456  predictions, classified = predict_new_observations(s["result"], data)
+ 456  predictions, classified = predict_new_observations(s["result"], data)  # go to predict_new_observations() in proposed_algorithm.py (Stop 158)
 ```
 
 Kung may actual wait ang file, inaalis ito sa input (pang-score lang mamaya). Chine-check na tugma ang bus o train.
@@ -3012,7 +3012,7 @@ Model A at Model D: parehong `predict()`, pero walang capping.
 ```python
  161  # STEP 7. Station condition from the six predictors and the Enhanced prediction.
  162  classified = result.classifier.classify(data, predictions["Enhanced Predicted Waiting Time"])  # go to step7_station_classification.py
- 163  return predictions, classified
+ 163  return predictions, classified  # back to ExperimentStore.predict() in experiments.py, line 456
 ```
 
 Station condition gamit ang Enhanced prediction: parehong daan ng Stop 122 hanggang Stop 130.
@@ -3037,7 +3037,7 @@ Station condition gamit ang Enhanced prediction: parehong daan ng Stop 122 hangg
  467  station_summary, station_aggregation = aggregate_station_scores(
  468      output, s["prepared"].config.station_thresholds)
  469  sop_summary = self._prediction_sop_summary(s, data, predictions, classified)
- 470  sop_summary["evaluation"] = None if actual is None else self._prediction_evaluation(s, data, predictions, actual)
+ 470  sop_summary["evaluation"] = None if actual is None else self._prediction_evaluation(s, data, predictions, actual)  # go to ExperimentStore._prediction_evaluation() in experiments.py (Stop 162)
  471  return {
 ```
 
@@ -3060,7 +3060,7 @@ Pinagsasama sa isang table. Station summary (parehong Stop 140). Kung may actual
  342      keep = ~ids.isin(fitted_ids)
  343      result = {"rows": int(keep.sum()), "excluded_training_rows": int((~keep).sum()), "arms": {}, "tests": {}, "classification": {}}
  344      if keep.sum() < 2:
- 345          return result
+ 345          return result  # back to ExperimentStore.predict() in experiments.py, line 470
  346      y = actual[keep]
  347      columns = {"A": TRADITIONAL_WAIT, "B": "Baseline Predicted Waiting Time",
  348                 "D": INTERACTION_WAIT, "C": "Enhanced Predicted Waiting Time"}

@@ -127,7 +127,7 @@ def result_tables(result):
             {"Field": "Interpretation", "Value": provenance.get("message", "")},
             *[{"Field": k, "Value": v} for k, v in provenance.get("researcher_notes", {}).items()],
         ])
-    return tables
+    return tables  # back to export_experiment() in step8_return_results.py, line 180
 
 
 def with_traditional(frame, study):
@@ -248,7 +248,7 @@ def export_experiment(result, output_root="outputs"):
     summary += "\n\nRaw predictions are retained for evaluation. Negative enhanced predictions are floored at zero for classification only. Error columns mean actual minus predicted. Text beginning with spreadsheet formula prefixes is escaped in CSV/Excel exports.\n"
     (directory / "SUMMARY.md").write_text(summary, encoding="utf-8")
     (directory / "METHODOLOGY.md").write_text(methodology_report(result, manifest), encoding="utf-8")
-    return directory
+    return directory  # back to ExperimentStore._train_job() in experiments.py, line 552
 
 
 def json_safe(value):
@@ -303,7 +303,7 @@ def run_warnings(prepared, audit, models, output, study, validation):
     warnings.extend(validation["notes"])
     warnings.append(f"Held-out evaluation uses one fixed {'grouped' if config.split_method == 'grouped' else 'random'} holdout of {len(prepared.test)} observations. "
                     "Paired tests and repeated cross-validation describe variability within this dataset only; they do not establish real-world validity.")
-    return warnings
+    return warnings  # back to run_experiment() in proposed_algorithm.py, line 142
 
 
 def split_warnings(prepared):

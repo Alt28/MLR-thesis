@@ -24,7 +24,7 @@ from .config import PREDICTORS, CATEGORICAL, NUMERICAL, CATEGORY_VALUES, SCHEMA_
 def load_dataset(path):
     """STEP 1a. Gather the recorded observations from the uploaded file."""
     path = Path(path)
-    return load_dataset_bytes(path.name, path.read_bytes(), require_target=True)
+    return load_dataset_bytes(path.name, path.read_bytes(), require_target=True)  # go to load_dataset_bytes() in step1_dataset_collection.py (Stop 16)
 
 
 def load_dataset_bytes(name, content, require_target=False):
@@ -43,7 +43,7 @@ def read_frame(stream, suffix):
         stream.seek(0)
         if header.duplicated().any():
             raise ValueError("Duplicate column names are not allowed.")
-        return pd.read_csv(stream, dtype=text_columns, keep_default_na=False)
+        return pd.read_csv(stream, dtype=text_columns, keep_default_na=False)  # back to load_dataset_bytes() in step1_dataset_collection.py, line 34
     if suffix == ".xlsx":
         with pd.ExcelFile(stream) as book:
             headings = pd.read_excel(book, header=None, nrows=1, keep_default_na=False)
@@ -55,7 +55,7 @@ def read_frame(stream, suffix):
             data = pd.read_excel(book, dtype=text_columns, keep_default_na=False)
             if "Source_Audit" in book.sheet_names:
                 data = attach_source_audit(data, pd.read_excel(book, sheet_name="Source_Audit", dtype=text_columns, keep_default_na=False))
-            return data
+            return data  # back to load_dataset_bytes() in step1_dataset_collection.py, line 34
     raise ValueError("Use a CSV or .xlsx Excel file.")
 
 
@@ -114,15 +114,15 @@ def validate_data(frame, require_target=True, allow_missing_predictors=False):
     data[ROW_ID] = data[ROW_ID].astype(str).str.strip()
     if data[ROW_ID].duplicated().any() or data[ROW_ID].eq("").any():
         raise ValueError("Record IDs must be unique and nonempty.")
-    validate_prediction_timing(data)
-    return data.set_index(ROW_ID, drop=False)
+    validate_prediction_timing(data)  # go to validate_prediction_timing() in step1_dataset_collection.py (Stop 25)
+    return data.set_index(ROW_ID, drop=False)  # back to load_dataset_bytes() in step1_dataset_collection.py, line 35
 
 
 def validate_prediction_timing(data):
     """Check supplied audit timestamps; six-column files still need a researcher declaration."""
     origin = next((c for c in ("Prediction Timestamp", "Passenger Arrival Timestamp") if c in data), None)
     if origin is None:
-        return
+        return  # back to validate_data() in step1_dataset_collection.py, line 117
     moments = pd.to_datetime(data[origin], errors="coerce", utc=True)
     if moments.isna().any():
         raise ValueError(f"{origin}: valid timestamps are required when timing metadata is supplied.")
@@ -164,7 +164,7 @@ def organize_x_and_y(data):
     """STEP 1c. X = the six predictors. y = the Actual Waiting Time in minutes. Used when the models are trained."""
     X = data[list(PREDICTORS)]                              # X1 to X6
     y = data[TARGET]                                        # Actual Waiting Time
-    return X, y
+    return X, y  # back to MLRModels.fit() in step4_5_training_and_prediction.py, line 45
 
 
 # ==================================================================================================
@@ -185,7 +185,7 @@ def split_dataset(data, config):
         train, test = train_test_split(data, test_size=config.test_size, random_state=config.random_state)  # 80% / 20%, seed 42
         if len(train) < 2 or len(test) < 2:
             raise ValueError("The chosen split needs at least two training and two test rows.")
-    return train.copy(), test.copy()
+    return train.copy(), test.copy()  # back to prepare_experiment() in proposed_algorithm.py, line 64
 
 
 GROUP_COLUMNS = ("Station / Stop", "Station ID", "Station")
@@ -237,16 +237,16 @@ def transport_labels(frame, config):
     else:
         declared = getattr(config, "research_notes", {}).get("transport_mode", "unknown")
         labels = pd.Series(declared if declared in ("bus", "train") else "unspecified", index=frame.index)
-    return labels, column
+    return labels, column  # back to dataset_mode() in step1_dataset_collection.py, line 245
 
 
 def dataset_mode(data):
     """Bus or train. The two are never mixed in one model."""
-    labels, column = transport_labels(data, ResearchConfig())
+    labels, column = transport_labels(data, ResearchConfig())  # go to transport_labels() in step1_dataset_collection.py (Stop 30)
     modes = set(labels)
     if column and (len(modes) != 1 or "unspecified" in modes):
         raise ValueError("Use separate Bus and Train datasets, with a consistent valid Transport Mode on every row.")
-    return next(iter(modes)) if column else "unknown"
+    return next(iter(modes)) if column else "unknown"  # back to check_transport_mode() in proposed_algorithm.py, line 173
 
 
 def transport_summary(prepared):
@@ -283,14 +283,14 @@ def load_prediction_dataset_bytes(name, content, allow_actual=False):
         if values.isna().any() or (values < 0).any():
             raise ValueError(f"{TARGET} must be a number of minutes, zero or more, on every row.")
         data[TARGET] = values.astype(float)
-        return data
+        return data  # back to ExperimentStore.predict() in experiments.py, line 441
     if recorded.any():
         raise ValueError(
             f"Prediction-only files must omit {TARGET} or leave every value in that column blank; "
             "use the training and evaluation workflow for recorded waits."
         )
     # An empty target is neither a predictor nor an observed outcome. Never impute it.
-    return data.drop(columns=[TARGET], errors="ignore")
+    return data.drop(columns=[TARGET], errors="ignore")  # back to ExperimentStore.predict() in experiments.py, line 441
 
 
 # ==================================================================================================
@@ -417,5 +417,5 @@ def source_declarations(source, notes):
         "recorded_declared": "Recorded data declared by the researcher. Source authenticity, matching observations, and suitability still require verification.",
         "undocumented": "Data source not documented. Record its origin and observation definition before using results as thesis evidence.",
     }
-    return {"status": status, "message": messages[status], "workbook_declares_prototype": declared_prototype,
+    return {"status": status, "message": messages[status], "workbook_declares_prototype": declared_prototype,  # back to prepare_experiment() in proposed_algorithm.py, line 75
             "workbook_notes": entries, "researcher_notes": dict(notes)}

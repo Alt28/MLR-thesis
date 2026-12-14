@@ -181,7 +181,7 @@ class ResearchConfig:
             raise ValueError("Category scoring must be automatic or manual.")
         if self.severity_basis not in ("adjusted", "marginal"):
             raise ValueError("Severity basis must be adjusted or marginal.")
-        return self
+        return self  # back to prepare_experiment() in proposed_algorithm.py, line 46
 
     def to_dict(self):
         return asdict(self)
