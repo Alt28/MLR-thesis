@@ -65,11 +65,11 @@ export function AnalysisPage({w, onPredictionDataset}: {w: Workspace; onPredicti
         {s ? <>
           <div className="split-summary"><div><strong>{s.training.toLocaleString()}</strong><span>Training rows</span></div><div><strong>{s.test.toLocaleString()}</strong><span>Held-out test rows</span></div></div>
           <ul className="setup-steps">
-            <li><Check size={15}/>Traditional MLR: six predictors on the original data, no IQR control.</li>
-            <li><Check size={15}/>Enhanced MLR: unusual values ({s.flagged.toLocaleString()} observations flagged by IQR) are capped, then {s.config.interaction_selection !== 'manual' && s.status !== 'complete'
+            <li className="setup-step step-a"><span className="setup-tag">A</span><div><strong>Traditional MLR</strong><p>Six predictors on the original data, <mark>no IQR control</mark>.</p></div></li>
+            <li className="setup-step step-c"><span className="setup-tag">C</span><div><strong>Enhanced MLR</strong><p>Unusual values (<mark>{s.flagged.toLocaleString()} observations flagged by IQR</mark>) are capped, then {s.config.interaction_selection !== 'manual' && s.status !== 'complete'
               ? 'all pairwise and three-way combinations are tested on the training data, and the best of each is added.'
-              : `these terms are added: ${[...s.config.pairwise_interactions, ...s.config.higher_order_interactions].map(t => t.join(' × ')).join(', ') || 'no interactions'}${s.config.interaction_selection !== 'manual' ? ' (chosen automatically)' : ''}.`}</li>
-            <li><Check size={15}/>Both are tested on the same {s.test.toLocaleString()} held-out rows.</li>
+              : `these terms are added: ${[...s.config.pairwise_interactions, ...s.config.higher_order_interactions].map(t => t.join(' × ')).join(', ') || 'no interactions'}${s.config.interaction_selection !== 'manual' ? ' (chosen automatically)' : ''}.`}</p></div></li>
+            <li className="setup-step step-test"><span className="setup-tag"><Check size={14}/></span><div><strong>Same test rows</strong><p>Both are tested on the same <mark>{s.test.toLocaleString()} held-out rows</mark>.</p></div></li>
           </ul>
           <AnalysisSettings key={s.id} w={inputWorkspace} onReview={review}/>
         </> : <div className="setup-guide"><p>Your dataset supplies the examples both models learn from.</p><ul><li><Check size={15}/>Traditional MLR uses the six predictors on the original data.</li><li><Check size={15}/>Enhanced MLR adds IQR control and interaction terms.</li><li><Check size={15}/>Both are evaluated on the same held-out rows.</li></ul></div>}
